@@ -372,24 +372,30 @@ export default function SellerOrdersPage() {
             record => record.status === "PENDING_REVIEW" || record.status === "RECORDED",
           );
           const rejectedSale = sales.find(record => record.status === "REJECTED");
+          const canUploadSale =
+            !hasActiveSale && invoiceApi.canWrite?.() === true;
+          const showRejectedReason =
+            !hasActiveSale && Boolean(rejectedSale?.reviewNote);
+
+          // Do not render an orphan order heading when uploads are locked.
+          // Preserve existing rejection explanations as read-only information.
+          if (!canUploadSale && !showRejectedReason) return null;
 
           return (
             <div key={`invoice-${o.id}`} style={{ marginBottom: 16 }}>
-              {hasActiveSale ? null : (
-                <>
-                  <h3 style={{ marginBottom: 10, fontSize: 16 }}>{t("invoice.orderReference")}: <code>{o.id.slice(-8)}</code></h3>
-                  {rejectedSale?.reviewNote && (
-                    <p role="note" style={{ color: "#b91c1c" }}>
-                      {t("invoice.rejected")}: {rejectedSale.reviewNote}
-                    </p>
-                  )}
-                  <InvoiceUploadForm
-                    role="SELLER"
-                    orderId={o.id}
-                    invoices={invoiceRecords}
-                    onUploaded={() => { void reloadInvoiceRecords(); }}
-                  />
-                </>
+              <h3 style={{ marginBottom: 10, fontSize: 16 }}>{t("invoice.orderReference")}: <code>{o.id.slice(-8)}</code></h3>
+              {showRejectedReason && (
+                <p role="note" style={{ color: "#b91c1c" }}>
+                  {t("invoice.rejected")}: {rejectedSale?.reviewNote}
+                </p>
+              )}
+              {canUploadSale && (
+                <InvoiceUploadForm
+                  role="SELLER"
+                  orderId={o.id}
+                  invoices={invoiceRecords}
+                  onUploaded={() => { void reloadInvoiceRecords(); }}
+                />
               )}
             </div>
           );

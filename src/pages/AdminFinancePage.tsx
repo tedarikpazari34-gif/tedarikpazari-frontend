@@ -3,6 +3,7 @@ import AdminIyzicoWebhookManager from "../components/AdminIyzicoWebhookManager";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import AdminSidebar from "../components/admin/AdminSidebar";
+import { financeUiText, financeStatusText, financeLedgerTypeText, type FinanceUiKey } from "../i18n/financeDisplayTranslations";
 
 const API = import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api";
 
@@ -44,6 +45,24 @@ function money(value: number | string, locale: string) {
 
 export default function AdminFinancePage() {
   const { t, i18n } = useTranslation();
+  const f = (key: FinanceUiKey) => financeUiText(i18n.language, key);
+  const ledgerLabels: Record<string, string> = {
+    ESCROW_RELEASE_SELLER: "walletPage.orderIncome",
+    ESCROW_DEPOSIT: "walletPage.escrowPayment",
+    COMMISSION: "walletPage.platformCommission",
+    PAYOUT_REQUEST: "walletPage.payoutRequest",
+    PAYOUT_APPROVE: "walletPage.payoutApprove",
+    PAYOUT_REJECT: "walletPage.payoutReject",
+  };
+  const ledgerNotes: Record<string, string> = {
+    "Escrow released to seller after commission deduction": "walletPage.noteSellerRelease",
+    "Platform commission reserved": "walletPage.noteCommission",
+    "Buyer payment deposited into escrow": "walletPage.noteBuyerEscrow",
+    "Iyzico payment deposited into escrow": "walletPage.notePaymentEscrow",
+    "Seller payout request created": "walletPage.notePayoutCreated",
+  };
+  const ledgerLabel = (code: string) => ledgerLabels[code] ? t(ledgerLabels[code]) : financeLedgerTypeText(i18n.language, code);
+  const ledgerNote = (note: string) => ledgerNotes[note] ? t(ledgerNotes[note]) : note;
   const locale = i18n.language.startsWith("en") ? "en-US" : "tr-TR";
 
   const [ledger, setLedger] = useState<LedgerEntry[]>([]);
@@ -135,7 +154,7 @@ export default function AdminFinancePage() {
           "iyzico kontrol sonucu",
           `Durum: ${result?.status ?? "-"}`,
           `Ödeme durumu: ${result?.paymentStatus ?? "-"}`,
-          `Payment ID: ${result?.paymentId ?? "-"}`,
+          `${f("paymentId")}: ${result?.paymentId ?? "-"}`,
           `Hata kodu: ${result?.errorCode ?? "-"}`,
           `Hata mesajı: ${result?.errorMessage ?? "-"}`,
         ].join("\n"),
@@ -148,7 +167,7 @@ export default function AdminFinancePage() {
 
   async function resolvePaymentReviewAsFailed(paymentAttemptId: string) {
     const reason = window.prompt(
-      "Bu ödeme kaydını FAILED olarak sonuçlandırma gerekçesini yazın (en az 10 karakter):",
+      f("failedReasonPrompt"),
     );
 
     if (reason === null) return;
@@ -162,7 +181,7 @@ export default function AdminFinancePage() {
 
     if (
       !window.confirm(
-        "Bu REVIEW kaydı FAILED olarak sonuçlandırılacak. Devam etmek istiyor musunuz?",
+        f("failedConfirm"),
       )
     ) {
       return;
@@ -190,7 +209,7 @@ export default function AdminFinancePage() {
         return;
       }
 
-      alert("Ödeme incelemesi FAILED olarak sonuçlandırıldı.");
+      alert(f("failedSuccess"));
       await loadPaymentReviews();
     } catch (err) {
       console.error(err);
@@ -275,9 +294,9 @@ export default function AdminFinancePage() {
         <section style={{ ...panelStyle, marginBottom: 24 }}>
           <div style={panelHeaderStyle}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 24 }}>iyzico Mutabakat</h2>
+              <h2 style={{ margin: 0, fontSize: 24 }}>{f("reconcileTitle")}</h2>
               <p style={{ margin: "6px 0 0", color: "#64748b" }}>
-                Manuel inceleme bekleyen iyzico ödeme kayıtları
+                {f("reconcileDescription")}
               </p>
             </div>
 
@@ -287,43 +306,43 @@ export default function AdminFinancePage() {
           </div>
 
           {reviewsLoading ? (
-            <div style={emptyStyle}>Mutabakat kayıtları yükleniyor...</div>
+            <div style={emptyStyle}>{f("reconcileLoading")}</div>
           ) : paymentReviews.length === 0 ? (
-            <div style={emptyStyle}>İnceleme bekleyen ödeme bulunmuyor.</div>
+            <div style={emptyStyle}>{f("reconcileEmpty")}</div>
           ) : (
             <div style={{ display: "grid", gap: 14 }}>
               {paymentReviews.map((review) => (
                 <article key={review.id} style={ledgerCardStyle}>
                   <div style={ledgerTopStyle}>
-                    <strong>{review.status}</strong>
+                    <strong>{financeStatusText(i18n.language, review.status)}</strong>
                     <span style={{ fontWeight: 900 }}>
                       {money(review.order.totalAmount, locale)}
                     </span>
                   </div>
 
                   <div style={metaStyle}>
-                    Sipariş: <strong>{review.orderId}</strong>
+                    {f("order")}: <strong>{review.orderId}</strong>
                   </div>
 
                   <div style={metaStyle}>
-                    Alıcı: {review.order.buyer?.name || "-"} · Satıcı:{" "}
+                    {f("buyer")}: {review.order.buyer?.name || "-"} · {f("seller")}:{" "}
                     {review.order.seller?.name || "-"}
                   </div>
 
                   <div style={metaStyle}>
-                    Sipariş durumu: {review.order.status}
+                    {f("orderStatus")}: {financeStatusText(i18n.language, review.order.status)}
                   </div>
 
                   <div style={metaStyle}>
-                    Ödeme Attempt ID: {review.id}
+                    {f("attemptId")}: {review.id}
                   </div>
 
                   <div style={metaStyle}>
-                    iyzico Payment ID: {review.iyzicoPaymentId || "-"}
+                    {f("paymentId")}: {review.iyzicoPaymentId || "-"}
                   </div>
 
                   <div style={metaStyle}>
-                    İncelemeye alınma:{" "}
+                    {f("reviewedAt")}:{" "}
                     {review.reviewedAt
                       ? new Date(review.reviewedAt).toLocaleString(locale)
                       : "-"}
@@ -335,7 +354,7 @@ export default function AdminFinancePage() {
                       onClick={() => inspectPaymentReview(review.id)}
                       style={refreshButtonStyle}
                     >
-                      iyzico’da Kontrol Et
+                      {f("inspect")}
                     </button>
 
                     {review.status === "REVIEW" && (
@@ -344,7 +363,7 @@ export default function AdminFinancePage() {
                         onClick={() => resolvePaymentReviewAsFailed(review.id)}
                         style={{ ...refreshButtonStyle, marginLeft: 10 }}
                       >
-                        FAILED Olarak Sonuçlandır
+                        {f("markFailed")}
                       </button>
                     )}
                   </div>
@@ -381,12 +400,12 @@ export default function AdminFinancePage() {
               {ledger.map((item) => (
                 <article key={item.id} style={ledgerCardStyle}>
                   <div style={ledgerTopStyle}>
-                    <strong>{item.type}</strong>
+                    <strong>{ledgerLabel(item.type)}</strong>
                     <span style={amountStyle}>{money(item.amount, locale)}</span>
                   </div>
 
                   <div style={metaStyle}>
-                    {item.note || t("adminFinancePage.noDescription")}
+                    {item.note ? ledgerNote(item.note) : t("adminFinancePage.noDescription")}
                   </div>
 
                   <div style={metaStyle}>

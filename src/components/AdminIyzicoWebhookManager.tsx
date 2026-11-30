@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { financeUiText, financeStatusText, financeWebhookEventText, type FinanceUiKey } from "../i18n/financeDisplayTranslations";
 
 const API = import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api";
 
@@ -15,6 +17,8 @@ type WebhookEvent = {
 };
 
 export default function AdminIyzicoWebhookManager() {
+  const { i18n } = useTranslation();
+  const f = (key: FinanceUiKey) => financeUiText(i18n.language, key);
   const [events, setEvents] = useState<WebhookEvent[]>([]);
   const [filter, setFilter] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -60,41 +64,41 @@ export default function AdminIyzicoWebhookManager() {
 
   return (
     <section style={{ background: "#fff", padding: 24, borderRadius: 20, marginBottom: 24 }}>
-      <h2 style={{ color: "#0f172a" }}>iyzico Webhook İnceleme</h2>
-      <p>Bildirim kayıtları yalnızca görüntülenir. Ödeme onayı verilmez.</p>
+      <h2 style={{ color: "#0f172a" }}>{f("webhookTitle")}</h2>
+      <p>{f("webhookDescription")}</p>
 
       <select
-        aria-label="Webhook durum filtresi"
+        aria-label={f("webhookFilter")}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
       >
-        <option value="">Tümü</option>
-        <option value="RECEIVED">Alındı</option>
-        <option value="INVESTIGATION_REQUIRED">İnceleme gerekli</option>
+        <option value="">{f("all")}</option>
+        <option value="RECEIVED">{f("received")}</option>
+        <option value="INVESTIGATION_REQUIRED">{f("investigation")}</option>
       </select>
 
       <button type="button" onClick={() => setRefresh((x) => x + 1)}>
-        Yenile
+        {f("refresh")}
       </button>
 
-      {loading && <p role="status">Yükleniyor...</p>}
+      {loading && <p role="status">{f("loading")}</p>}
       {error && <p role="alert">{error}</p>}
 
-      {!loading && !error && events.length === 0 && <p>Kayıt bulunamadı.</p>}
+      {!loading && !error && events.length === 0 && <p>{f("webhookEmpty")}</p>}
 
       {!loading && !error && events.map((event) => (
         <article key={event.id} style={{
           padding: 16, border: "1px solid #e2e8f0",
           borderRadius: 12, marginTop: 12, overflowWrap: "anywhere"
         }}>
-          <strong>{event.status}</strong>
-          <div>Sipariş: {event.orderId || "-"}</div>
-          <div>Ödeme denemesi: {event.paymentAttemptId || "-"}</div>
-          <div>iyzico Payment ID: {event.paymentId}</div>
-          <div>Bildirim türü: {event.eventType}</div>
-          <div>Ödeme bildirimi: {event.paymentStatus}</div>
-          <div>Bildirim sayısı: {event.deliveryCount}</div>
-          <div>Tarih: {new Date(event.receivedAt).toLocaleString("tr-TR")}</div>
+          <strong>{financeStatusText(i18n.language, event.status)}</strong>
+          <div>{f("order")}: {event.orderId || "-"}</div>
+          <div>{f("attemptId")}: {event.paymentAttemptId || "-"}</div>
+          <div>{f("paymentId")}: {event.paymentId}</div>
+          <div>{f("eventType")}: {financeWebhookEventText(i18n.language, event.eventType)}</div>
+          <div>{f("paymentStatus")}: {financeStatusText(i18n.language, event.paymentStatus)}</div>
+          <div>{f("deliveryCount")}: {event.deliveryCount}</div>
+          <div>{f("date")}: {new Date(event.receivedAt).toLocaleString(i18n.language)}</div>
         </article>
       ))}
     </section>
