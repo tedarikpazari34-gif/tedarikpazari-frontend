@@ -81,6 +81,15 @@ async function request<T>(
 }
 
 export const invoiceApi = {
+  canWrite: (): boolean => {
+    try {
+      requireInvoiceWritePermission();
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
   mine: () => request<InvoiceRecord[]>("mine"),
 
   admin: () => request<InvoiceRecord[]>("admin"),

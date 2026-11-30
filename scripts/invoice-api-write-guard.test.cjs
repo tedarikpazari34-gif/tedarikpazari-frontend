@@ -123,3 +123,19 @@ for (const [label, env] of allowedCases) {
     });
   }
 }
+
+for (const [label, env] of blockedCases) {
+  test(`${label} / UI yazma izni kapali`, () => {
+    const { api, calls } = setup(env);
+    assert.equal(api.canWrite(), false);
+    assert.equal(calls.length, 0);
+  });
+}
+
+for (const [label, env] of allowedCases) {
+  test(`${label} / UI yazma izni acik`, () => {
+    const { api, calls } = setup(env);
+    assert.equal(api.canWrite(), true);
+    assert.equal(calls.length, 0);
+  });
+}

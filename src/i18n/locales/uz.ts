@@ -23,6 +23,9 @@ export default {
     changeFailed: "Parolni o‘zgartirib bo‘lmadi.",
   },
   "invoice":   {
+    approveConfirm: "Ushbu hujjatni tasdiqlamoqchimisiz?",
+    loading: "Hisob-fakturalar yuklanmoqda...",
+    popupBlocked: "Brauzer PDF oynasini blokladi. Qalqib chiquvchi oynalarga ruxsat bering.",
     orderReference: "Buyurtma raqami",
     "title": "Hisob-fakturalar va hujjatlar",
     "uploadTitle": "Hisob-faktura / hujjat yuklash",

@@ -95,6 +95,9 @@ export default function InvoiceUploadForm({
     }
   }
 
+  // Hooks remain unconditional. Hide the form when writes are locked.
+  if (!invoiceApi.canWrite?.()) return null;
+
   return (
     <form onSubmit={submit} style={{
       padding: 20, background: "#fff",

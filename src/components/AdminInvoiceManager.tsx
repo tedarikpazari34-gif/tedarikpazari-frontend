@@ -128,12 +128,13 @@ export default function AdminInvoiceManager() {
               {openingId === r.id ? t("invoice.openingPdf") : t("invoice.inspectPdf")}
             </button>
             <button type="button"
-              disabled={busyId !== null || openingId !== null ||
+              disabled={!invoiceApi.canWrite?.() ||
+                busyId !== null || openingId !== null ||
                 !inspectedIds.includes(r.id)}
               onClick={() => review(r.id, "APPROVE")}>
               {t("invoice.approve")}
             </button>
-            <button type="button" disabled={busyId !== null}
+            <button type="button" disabled={!invoiceApi.canWrite?.() || busyId !== null}
               onClick={() => review(r.id, "REJECT")}>
               {t("invoice.reject")}
             </button>

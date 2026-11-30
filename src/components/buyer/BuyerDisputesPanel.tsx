@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import InvoiceUploadForm from "../InvoiceUploadForm";
+import { invoiceApi, type InvoiceRecord } from "../../lib/invoiceApi";
+import { invoiceDisputeEligible } from "../../lib/invoiceDisputeEligible";
 
 const API = import.meta.env.VITE_API_URL ||
   "https://tedarik-backend.onrender.com/api";
@@ -11,6 +14,9 @@ type Dispute = {
   reason: string;
   description?: string | null;
   createdAt: string;
+  resolution?: string | null;
+  resolvedAt?: string | null;
+  order?: { status?: string | null } | null;
 };
 
 const labels = {
@@ -33,6 +39,8 @@ export default function BuyerDisputesPanel() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const [invoices, setInvoices] = useState<InvoiceRecord[]>([]);
+  const [invoicesLoaded, setInvoicesLoaded] = useState(false);
 
   useEffect(() => {
     const refresh = () => setVersion(v => v + 1);
@@ -78,6 +86,36 @@ export default function BuyerDisputesPanel() {
     return () => controller.abort();
   }, [version, key]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadInvoices() {
+      setInvoicesLoaded(false);
+
+      try {
+        const records = await invoiceApi.mine();
+
+        if (!Array.isArray(records)) {
+          throw new Error("Invalid invoice response");
+        }
+
+        if (active) setInvoices(records);
+      } catch {
+        // Fail closed: invoice data cannot be verified,
+        // so do not display any return invoice upload form.
+        if (active) setInvoices([]);
+      } finally {
+        if (active) setInvoicesLoaded(true);
+      }
+    }
+
+    void loadInvoices();
+
+    return () => {
+      active = false;
+    };
+  }, [version, key]);
+
   return (
     <section style={{
       marginTop: 24, padding: 20, background: "#fff",
@@ -118,6 +156,30 @@ export default function BuyerDisputesPanel() {
             <p><strong>{t[9]}:</strong> {item.description}</p>
           )}
           <small>{new Date(item.createdAt).toLocaleString(i18n.language)}</small>
+
+          {invoicesLoaded &&
+            invoiceDisputeEligible(item) &&
+            invoices.some(invoice =>
+              invoice.orderId === item.orderId &&
+              invoice.kind === "SALE" &&
+              invoice.status === "RECORDED"
+            ) &&
+            !invoices.some(invoice =>
+              invoice.orderId === item.orderId &&
+              invoice.kind === "RETURN" &&
+              (
+                invoice.status === "PENDING_REVIEW" ||
+                invoice.status === "RECORDED"
+              )
+            ) && (
+              <InvoiceUploadForm
+                role="BUYER"
+                orderId={item.orderId}
+                disputeId={item.id}
+                invoices={invoices}
+                onUploaded={() => setVersion(value => value + 1)}
+              />
+            )}
         </article>
       ))}
     </section>

@@ -23,6 +23,9 @@ export default {
     changeFailed: "تعذر تغيير كلمة المرور.",
   },
   "invoice":   {
+    approveConfirm: "هل أنت متأكد من رغبتك في الموافقة على هذا المستند؟",
+    loading: "جارٍ تحميل الفواتير...",
+    popupBlocked: "حظر المتصفح نافذة ملف PDF. يُرجى السماح بالنوافذ المنبثقة.",
     orderReference: "رقم الطلب",
     "title": "الفواتير والمستندات",
     "uploadTitle": "رفع فاتورة / مستند",

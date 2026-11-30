@@ -23,6 +23,9 @@ export default {
     changeFailed: "Passwort konnte nicht geändert werden.",
   },
   "invoice":   {
+    approveConfirm: "Möchten Sie dieses Dokument wirklich genehmigen?",
+    loading: "Rechnungen werden geladen...",
+    popupBlocked: "Der Browser hat das PDF-Fenster blockiert. Bitte Pop-ups zulassen.",
     orderReference: "Bestellnummer",
     "title": "Rechnungen und Dokumente",
     "uploadTitle": "Rechnung / Dokument hochladen",
