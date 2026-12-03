@@ -4,7 +4,10 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { unitLabel } from "../lib/unitLabel";
 
-const BASE_URL = "https://tedarik-backend.onrender.com";
+const API_URL = (
+  import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api"
+).replace(/\/+$/, "");
+const ASSET_BASE_URL = API_URL.replace(/\/api$/, "");
 
 type ProductImage = {
   id: string;
@@ -98,7 +101,7 @@ function stockTypeLabel(value: string | null | undefined, t: any) {
 function resolveImageUrl(url?: string | null) {
   if (!url) return null;
   if (url.startsWith("http")) return url;
-  return `${BASE_URL}${url}`;
+  return `${ASSET_BASE_URL}${url}`;
 }
 
 export default function ProductDetailPage() {
@@ -148,7 +151,7 @@ export default function ProductDetailPage() {
       }
 
       try {
-        const res = await fetch(`${BASE_URL}/api/favorites/ids`, {
+        const res = await fetch(`${API_URL}/favorites/ids`, {
           headers: {
             Authorization: `Bearer ${token}`,
           },
@@ -176,8 +179,8 @@ export default function ProductDetailPage() {
 
         const token = localStorage.getItem("token");
         const url = isSellerPreview
-          ? `${BASE_URL}/api/products/mine/${productId}`
-          : `${BASE_URL}/api/products/${productId}?lang=${encodeURIComponent(i18n.language)}`;
+          ? `${API_URL}/products/mine/${productId}`
+          : `${API_URL}/products/${productId}?lang=${encodeURIComponent(i18n.language)}`;
 
         const res = await fetch(url, {
           headers:
@@ -249,7 +252,7 @@ export default function ProductDetailPage() {
 
         if (product.category?.id) {
           const similarRes = await fetch(
-            `${BASE_URL}/api/products?categoryId=${encodeURIComponent(
+            `${API_URL}/products?categoryId=${encodeURIComponent(
               product.category.id
             )}&lang=${encodeURIComponent(i18n.language)}`
           );
@@ -293,7 +296,7 @@ export default function ProductDetailPage() {
       setFavoriteLoading(true);
 
       const res = await fetch(
-        `${BASE_URL}/api/favorites/${productId}`,
+        `${API_URL}/favorites/${productId}`,
         {
           method: isFavorite ? "DELETE" : "POST",
           headers: {

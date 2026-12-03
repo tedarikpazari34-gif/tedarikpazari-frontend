@@ -4,7 +4,9 @@ import { useTranslation } from 'react-i18next';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminProductRevisions from '../components/admin/AdminProductRevisions';
 
-const API = 'https://tedarik-backend.onrender.com/api';
+const API = (
+  import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api"
+).replace(/\/$/, "");
 
 export default function AdminProductsPage() {
   const { t, i18n } = useTranslation();
@@ -16,6 +18,10 @@ export default function AdminProductsPage() {
   const [reports, setReports] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [deactivatingId, setDeactivatingId] = useState('');
+  const [rejectingProductId, setRejectingProductId] = useState("");
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [rejectionError, setRejectionError] = useState("");
+  const [rejectionBusy, setRejectionBusy] = useState(false);
 
   const token = localStorage.getItem('token');
 
@@ -90,6 +96,51 @@ export default function AdminProductsPage() {
       alert(t("adminProductsPage.deactivateError"));
     } finally {
       setDeactivatingId('');
+    }
+  }
+
+  async function rejectMarketplaceProduct(id: string) {
+    const reason = rejectionReason.trim();
+    if (!reason || reason.length > 1000) {
+      setRejectionError("Ret gerekçesi 1 ile 1000 karakter arasında olmalıdır.");
+      return;
+    }
+    if (!token) {
+      setRejectionError("Oturumunuz sona erdi. Yeniden giriş yapın.");
+      return;
+    }
+    if (rejectionBusy) return;
+
+    setRejectionBusy(true);
+    setRejectionError("");
+    try {
+      const response = await fetch(
+        `${API}/admin/products/${encodeURIComponent(id)}/reject-marketplace`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ reason }),
+        },
+      );
+
+      if (!response.ok) {
+        const message = response.status === 400
+          ? "Ürün artık reddedilemiyor veya gerekçe geçersiz. Ürün durumunu yenileyip kontrol edin."
+          : "Ret kararı kaydedilemedi.";
+        setRejectionError(message);
+        return;
+      }
+
+      setRejectingProductId("");
+      setRejectionReason("");
+      await loadProducts();
+    } catch {
+      setRejectionError("Ret kararı kaydedilemedi. Tekrar deneyin.");
+    } finally {
+      setRejectionBusy(false);
     }
   }
 
@@ -434,6 +485,12 @@ export default function AdminProductsPage() {
                 }}
               >
                 <h2>{product.title}</h2>
+                {product.marketplaceProvider === "TRENDYOL" && <p>Kaynak: Trendyol</p>}
+                {product.marketplaceProvider === "N11" && <p>Kaynak: n11</p>}
+                {product.marketplaceProvider === "AMAZON" && <p>Kaynak: Amazon</p>}
+                {product.marketplaceRejectedAt && (
+                  <p><strong>Reddedildi:</strong> {product.marketplaceRejectionReason}</p>
+                )}
 
 <p>{product.description}</p>
 
@@ -447,9 +504,37 @@ export default function AdminProductsPage() {
   {product.seller?.name || "-"}
 </div>
 
+                {rejectingProductId === product.id && !product.marketplaceRejectedAt && (
+                  <form onSubmit={(event) => {
+                    event.preventDefault();
+                    void rejectMarketplaceProduct(product.id);
+                  }} style={{ display: "grid", gap: 8, marginTop: 12 }}>
+                    <label style={{ display: "grid", gap: 4 }}>
+                      Ret gerekçesi
+                      <textarea value={rejectionReason} maxLength={1000} required
+                        disabled={rejectionBusy}
+                        onChange={(event) => setRejectionReason(event.target.value)} />
+                    </label>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                      <button type="submit" disabled={rejectionBusy || !rejectionReason.trim()}>
+                        {rejectionBusy ? "Kaydediliyor…" : "Ret kararını kaydet"}
+                      </button>
+                      <button type="button" disabled={rejectionBusy} onClick={() => {
+                        setRejectingProductId("");
+                        setRejectionReason("");
+                        setRejectionError("");
+                      }}>
+                        Vazgeç
+                      </button>
+                    </div>
+                    {rejectionError && <p role="alert">{rejectionError}</p>}
+                  </form>
+                )}
+
                 <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap' }}>
-                  {!product.isApproved && (
+                  {!product.isApproved && !product.marketplaceRejectedAt && !product.archivedAt && (
                     <button
+                      disabled={rejectionBusy || rejectingProductId === product.id}
                       onClick={() => approveProduct(product.id)}
                       style={{
                         background: '#2563eb',
@@ -462,6 +547,18 @@ export default function AdminProductsPage() {
                       }}
                     >
                       {t("adminProductsPage.approveProduct")}
+                    </button>
+                  )}
+
+                  {product.marketplaceProvider && !product.isApproved
+                    && !product.marketplaceRejectedAt && !product.archivedAt && (
+                    <button type="button" disabled={rejectionBusy}
+                      onClick={() => {
+                        setRejectingProductId(product.id);
+                        setRejectionReason("");
+                        setRejectionError("");
+                      }}>
+                      Gerekçeli reddet
                     </button>
                   )}
 

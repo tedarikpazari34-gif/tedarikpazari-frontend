@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-const API = "https://tedarik-backend.onrender.com/api";
+const API = (
+  import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api"
+).replace(/\/+$/, "");
 
 type Revision = {
   id: string;

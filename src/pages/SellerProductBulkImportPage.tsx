@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import SellerLayout from "../components/SellerLayout";
 import SellerXmlFeedManager from "../components/SellerXmlFeedManager";
 import SellerImportHistory from "../components/SellerImportHistory";
+import SellerTrendyolConnectionForm from "../components/SellerTrendyolConnectionForm";
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -500,6 +501,12 @@ export default function SellerProductBulkImportPage() {
           <div style={stepStyle}><b>4</b><span>Onay ver; ürünler kontrollü gruplar halinde işlensin.</span></div>
         </section>
 
+        <SellerTrendyolConnectionForm
+          apiUrl={API_URL}
+          getToken={getToken}
+          onPreviewCreated={openHistoryJob}
+          categories={categories}
+        />
         <SellerXmlFeedManager />
         <SellerImportHistory
           onOpen={openHistoryJob}
@@ -977,7 +984,7 @@ export default function SellerProductBulkImportPage() {
                 <div>
                   <h2 style={sectionTitleStyle}>Satır Önizleme</h2>
                   <p style={sectionTextStyle}>
-                    {job.source === "XML" ? "XML" : "Excel"} satırlarını işlem türüne göre inceleyin.
+                    Aktarım satırlarını işlem türüne göre inceleyin.
                   </p>
                 </div>
               </div>
