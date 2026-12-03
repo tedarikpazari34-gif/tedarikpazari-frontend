@@ -1,3 +1,4 @@
+import { assertAdminProductApprovalResponse } from "../lib/adminProductApprovalResponse";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AdminSidebar from '../components/admin/AdminSidebar';
@@ -94,16 +95,20 @@ export default function AdminProductsPage() {
 
   async function approveProduct(id: string) {
     try {
-      await fetch(`${API}/admin/products/${id}/approve`, {
+      const response = await fetch(`${API}/admin/products/${encodeURIComponent(id)}/approve`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
 
-      loadProducts();
+      await assertAdminProductApprovalResponse(response);
+      await loadProducts();
     } catch (err) {
-      console.error(err);
+      console.error("PRODUCT_APPROVAL_FAILED", err);
+      window.alert(
+        `Ürün onaylanamadı: ${err instanceof Error ? err.message : "Beklenmeyen bir hata"}`
+      );
     }
   }
 
