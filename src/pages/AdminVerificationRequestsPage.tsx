@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { openVerificationDocument } from "../utils/verification-document";
 
 const API =
   import.meta.env.VITE_API_URL ||
@@ -7,7 +8,6 @@ const API =
 
 type VerificationRequest = {
   id: string;
-  documentUrl: string;
   documentType?: string | null;
   fileName?: string | null;
   note?: string | null;
@@ -226,14 +226,19 @@ export default function AdminVerificationRequestsPage() {
               </div>
 
               <div style={actionsStyle}>
-                <a
-                  href={request.documentUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openVerificationDocument(
+                      API,
+                      `/admin/verification-requests/${encodeURIComponent(request.id)}/document-access`,
+                      t("adminVerificationRequestsPage.loadFailed"),
+                    )
+                  }
                   style={documentButtonStyle}
                 >
                   {t("adminVerificationRequestsPage.viewDocument")}
-                </a>
+                </button>
 
                 {request.status === "PENDING" && (
                   <>

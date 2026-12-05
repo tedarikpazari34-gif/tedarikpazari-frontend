@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { openVerificationDocument } from "../utils/verification-document";
 
 const API = "https://tedarik-backend.onrender.com/api";
 
 type VerificationRequest = {
   id: string;
-  documentUrl: string;
   documentType?: string | null;
   fileName?: string | null;
   note?: string | null;
@@ -69,41 +69,35 @@ export default function CompanyVerificationPage() {
 
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("documentType", documentType);
+      formData.append("note", note);
 
-      const uploadRes = await fetch(`${API}/upload/verification`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
+      const response = await fetch(
+        `${API}/verification/submit-with-file`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
         },
-        body: formData,
-      });
+      );
 
-      const uploadData = await uploadRes.json();
+      const result = await response.json().catch(() => null);
 
-      if (!uploadRes.ok) {
-        setMessage(uploadData?.message || t("companyVerificationPage.uploadFailed"));
+      if (!response.ok) {
+        const errorMessage = Array.isArray(result?.message)
+          ? result.message.join(", ")
+          : typeof result?.message === "string"
+            ? result.message
+            : t("companyVerificationPage.applicationFailed");
+
+        setMessage(errorMessage);
         return;
       }
 
-      const createRes = await fetch(`${API}/verification`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          documentUrl: uploadData.documentUrl,
-          documentType,
-          fileName: uploadData.originalName,
-          publicId: uploadData.publicId,
-          note,
-        }),
-      });
-
-      const createData = await createRes.json();
-
-      if (!createRes.ok) {
-        setMessage(createData?.message || t("companyVerificationPage.applicationFailed"));
+      if (!result?.id) {
+        setMessage(t("companyVerificationPage.processError"));
         return;
       }
 
@@ -216,14 +210,19 @@ export default function CompanyVerificationPage() {
                   </div>
                 </div>
 
-                <a
-                  href={request.documentUrl}
-                  target="_blank"
-                  rel="noreferrer"
+                <button
+                  type="button"
+                  onClick={() =>
+                    void openVerificationDocument(
+                      API,
+                      `/verification/mine/${encodeURIComponent(request.id)}/document-access`,
+                      t("companyVerificationPage.processError"),
+                    )
+                  }
                   style={linkStyle}
                 >
                   {t("companyVerificationPage.viewDocument")}
-                </a>
+                </button>
               </div>
             ))}
           </div>
