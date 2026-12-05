@@ -3,6 +3,7 @@ import SellerLayout from "../components/SellerLayout";
 import SellerXmlFeedManager from "../components/SellerXmlFeedManager";
 import SellerImportHistory from "../components/SellerImportHistory";
 import SellerTrendyolConnectionForm from "../components/SellerTrendyolConnectionForm";
+import SellerN11ConnectionForm from "../components/SellerN11ConnectionForm";
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -502,6 +503,12 @@ export default function SellerProductBulkImportPage() {
         </section>
 
         <SellerTrendyolConnectionForm
+          apiUrl={API_URL}
+          getToken={getToken}
+          onPreviewCreated={openHistoryJob}
+          categories={categories}
+        />
+        <SellerN11ConnectionForm
           apiUrl={API_URL}
           getToken={getToken}
           onPreviewCreated={openHistoryJob}

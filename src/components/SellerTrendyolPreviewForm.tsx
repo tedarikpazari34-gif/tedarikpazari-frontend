@@ -33,10 +33,12 @@ type Props = {
   onPreviewCreated: (jobId: string) => void | Promise<void>;
   categories: CategoryNode[];
   categoryApiUrl: string;
+  provider?: "trendyol" | "n11";
   variants: Array<{ barcode: string; stockCode: string | null }>;
 };
 
-export default function SellerTrendyolPreviewForm({ previewUrl, getToken, variants, onPreviewCreated, categories, categoryApiUrl }: Props) {
+export default function SellerTrendyolPreviewForm({ previewUrl, getToken, variants, onPreviewCreated, categories, categoryApiUrl, provider = "trendyol" }: Props) {
+  const requiresVariants = provider === "trendyol";
   const submitting = useRef(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -90,7 +92,7 @@ export default function SellerTrendyolPreviewForm({ previewUrl, getToken, varian
       return;
     }
 
-    if (selected.length < 1 || selected.length > 100) {
+    if (requiresVariants && (selected.length < 1 || selected.length > 100)) {
       setNotice({ text: "Aktarmak için 1 ile 100 arasında varyant seçin.", error: true });
       return;
     }
@@ -121,16 +123,16 @@ export default function SellerTrendyolPreviewForm({ previewUrl, getToken, varian
       moq: Number(text("moq")),
       basePrice: Number(text("basePrice")),
       stockQuantity: Number(text("stockQuantity")),
-      variants: variants.flatMap((variant, index) => selected.includes(variant.barcode)
+    };
+    const selectedVariants = variants.flatMap((variant, index) => selected.includes(variant.barcode)
         ? [{
           barcode: variant.barcode,
           sku: text(`variantSku-${index}`),
           price: Number(text(`variantPrice-${index}`)),
           stockQuantity: Number(text(`variantStock-${index}`)),
         }]
-        : []),
-    };
-    if (!body.sku || !body.categoryPath || !body.unitType || body.variants.some((item) => !item.sku)) {
+        : []);
+    if (!body.sku || !body.categoryPath || !body.unitType || selectedVariants.some((item) => !item.sku)) {
       setNotice({ text: "Nex SKU, kategori, birim ve varyant SKU alanlarını doldurun.", error: true });
       return;
     }
@@ -145,7 +147,7 @@ export default function SellerTrendyolPreviewForm({ previewUrl, getToken, varian
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(requiresVariants ? { ...body, variants: selectedVariants } : body),
       });
 
       if (response.ok) {
@@ -166,7 +168,7 @@ export default function SellerTrendyolPreviewForm({ previewUrl, getToken, varian
           400: "Nex ürün ve varyant bilgilerini kontrol edin.",
           401: "Oturumunuz sona erdi. Yeniden giriş yapın.",
           403: "Bu mağaza için ön izleme oluşturma yetkiniz yok.",
-          404: "Seçilen Trendyol ürünü veya mağazası bulunamadı.",
+          404: "Seçilen ürün veya mağaza bulunamadı.",
         };
         setNotice({
           text: errors[response.status] ?? "Ön izleme oluşturulamadı. Tekrar deneyin.",
@@ -279,7 +281,7 @@ export default function SellerTrendyolPreviewForm({ previewUrl, getToken, varian
             </fieldset>
           );
         })}
-        <button type="submit" disabled={selected.length === 0 || currentAttributes?.status !== "ready"} style={{ justifySelf: "start" }}>
+        <button type="submit" disabled={(requiresVariants && selected.length === 0) || currentAttributes?.status !== "ready"} style={{ justifySelf: "start" }}>
           {busy ? "Ön izleme hazırlanıyor…" : "Ön izleme oluştur"}
         </button>
       </fieldset>
