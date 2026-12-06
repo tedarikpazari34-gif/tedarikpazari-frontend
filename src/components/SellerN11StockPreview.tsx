@@ -26,7 +26,7 @@ export default function SellerN11StockPreview({
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [savedStock, setSavedStock] = useState<number | null>(null);
+  const [savedStock, setSavedStock] = useState<{ quantity: number; variant: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<Preview | TrendyolPreview | null>(null);
 
@@ -82,11 +82,13 @@ export default function SellerN11StockPreview({
     }
   }
 
-  async function saveN11Stock(event: FormEvent<HTMLFormElement>) {
+  async function saveStock(
+    event: FormEvent<HTMLFormElement>,
+    stock: Pick<Preview, "currentStock" | "reservedQuantity">,
+    variant?: { id: string; barcode: string },
+  ) {
     event.preventDefault();
-    if (inFlight.current || provider !== "n11" || !preview || !("currentStock" in preview)) {
-      return;
-    }
+    if (inFlight.current) return;
 
     setError("");
     const token = localStorage.getItem("token");
@@ -101,7 +103,7 @@ export default function SellerN11StockPreview({
       !/^[0-9]+$/.test(rawStock) ||
       !Number.isSafeInteger(newTotalStock) ||
       newTotalStock > 2147483647 ||
-      newTotalStock < preview.reservedQuantity
+      newTotalStock < stock.reservedQuantity
     ) {
       setError("Toplam stok, siparişlere ayrılan miktardan az olmayan bir tam sayı olmalı.");
       return;
@@ -110,7 +112,8 @@ export default function SellerN11StockPreview({
     inFlight.current = true;
     setSaving(true);
     try {
-      const endpoint = `${apiUrl}/seller/marketplace-connections/n11/stock/${encodeURIComponent(productId)}`;
+      const base = `${apiUrl}/seller/marketplace-connections/${provider}/stock/${encodeURIComponent(productId)}`;
+      const endpoint = variant ? `${base}/variants/${encodeURIComponent(variant.id)}` : base;
       const response = await fetch(endpoint, {
         method: "PATCH",
         headers: {
@@ -118,9 +121,10 @@ export default function SellerN11StockPreview({
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          expectedStock: preview.currentStock,
-          expectedReservedQuantity: preview.reservedQuantity,
+          expectedStock: stock.currentStock,
+          expectedReservedQuantity: stock.reservedQuantity,
           newTotalStock,
+          ...(variant ? { expectedBarcode: variant.barcode } : {}),
         }),
       });
       if (response.status === 409 || response.status === 404) {
@@ -136,14 +140,18 @@ export default function SellerN11StockPreview({
       }
 
       const result = await response.json();
-      if (result?.productId !== productId || result.stockQuantity !== newTotalStock) {
+      if (
+        result?.productId !== productId ||
+        result.stockQuantity !== newTotalStock ||
+        (variant && result.variantId !== variant.id)
+      ) {
         setPreview(null);
         setError("Kayıt sonucu doğrulanamadı. Güncel stoğu görmek için önizlemeyi yeniden açın.");
         return;
       }
 
       setPreview(null);
-      setSavedStock(result.stockQuantity);
+      setSavedStock({ quantity: result.stockQuantity, variant: Boolean(variant) });
     } catch {
       setPreview(null);
       setError("Kayıt sonucu doğrulanamadı. Güncel stoğu görmek için önizlemeyi yeniden açın.");
@@ -153,6 +161,31 @@ export default function SellerN11StockPreview({
     }
   }
 
+  function stockForm(
+    stock: Pick<Preview, "currentStock" | "reservedQuantity">,
+    variant?: { id: string; barcode: string },
+  ) {
+    return (
+      <form onSubmit={(event) => void saveStock(event, stock, variant)}>
+        <label>
+          {variant ? "Yeni Nex varyant toplam stoğu" : "Yeni Nex toplam stoğu"}
+          <input
+            type="number"
+            name="newTotalStock"
+            required
+            min={stock.reservedQuantity}
+            max={2147483647}
+            step={1}
+            disabled={saving}
+          />
+        </label>
+        <button type="submit" disabled={saving}>
+          {saving ? "Kaydediliyor…" : variant ? "Varyant stoğunu kaydet" : "Nex stoğunu kaydet"}
+        </button>
+      </form>
+    );
+  }
+
   return (
     <div style={{ marginBlock: 12 }}>
       <button type="button" disabled={busy || saving} onClick={() => void loadPreview()}>
@@ -160,7 +193,11 @@ export default function SellerN11StockPreview({
       </button>
       {error && <p role="alert">{error}</p>}
       {savedStock !== null && (
-        <p role="status">Nex toplam stoğu {savedStock} olarak kaydedildi.</p>
+        <p role="status">
+          {savedStock.variant
+            ? `Nex varyant stoğu ${savedStock.quantity} olarak kaydedildi.`
+            : `Nex toplam stoğu ${savedStock.quantity} olarak kaydedildi.`}
+        </p>
       )}
       {preview && "variants" in preview && (
         <div role="status">
@@ -186,6 +223,8 @@ export default function SellerN11StockPreview({
                 {variant.belowReservation && (
                   <p>Trendyol stoğu, siparişlere ayrılan miktarın altında.</p>
                 )}
+                {variant.matched && variant.barcode &&
+                  stockForm(variant, { id: variant.variantId, barcode: variant.barcode })}
               </li>
             ))}
           </ul>
@@ -215,23 +254,7 @@ export default function SellerN11StockPreview({
         </div>
       )}
       {provider === "n11" && preview && "currentStock" in preview && (
-        <form onSubmit={saveN11Stock}>
-          <label>
-            Yeni Nex toplam stoğu
-            <input
-              type="number"
-              name="newTotalStock"
-              required
-              min={preview.reservedQuantity}
-              max={2147483647}
-              step={1}
-              disabled={saving}
-            />
-          </label>
-          <button type="submit" disabled={saving}>
-            {saving ? "Kaydediliyor…" : "Nex stoğunu kaydet"}
-          </button>
-        </form>
+        stockForm(preview)
       )}
     </div>
   );

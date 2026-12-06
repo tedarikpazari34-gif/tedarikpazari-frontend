@@ -185,3 +185,68 @@ it("409 sonrasında eski önizlemeyi kapatır ve yeniden sorgulamaya izin verir"
   expect(screen.queryByRole("alert")).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(3);
 });
+
+it("Yalnızca seçilen Trendyol varyantının stoğunu gönderir", async () => {
+  const matched = {
+    variantId: "blue",
+    name: "Mavi",
+    barcode: "8690000000001",
+    matched: true,
+    currentStock: 36,
+    sourceStock: 30,
+    reservedQuantity: 8,
+    difference: -6,
+    belowReservation: false,
+  };
+  const unmatched = {
+    ...matched,
+    variantId: "red",
+    name: "Kırmızı",
+    barcode: "8690000000002",
+    matched: false,
+    sourceStock: null,
+    difference: null,
+    belowReservation: null,
+  };
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      productId,
+      variants: [matched, unmatched],
+    })))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      productId,
+      variantId: "blue",
+      stockQuantity: 20,
+      reservedQuantity: 8,
+      availableStock: 12,
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<SellerN11StockPreview apiUrl={apiUrl} productId={productId} provider="trendyol" />);
+  fireEvent.click(screen.getByRole("button", { name: "Trendyol stok önizlemesi" }));
+
+  const input = await screen.findByRole("spinbutton", { name: "Yeni Nex varyant toplam stoğu" });
+  const save = screen.getByRole("button", { name: "Varyant stoğunu kaydet" });
+  const matchedRow = screen.getByText("Mavi").closest("li");
+  expect(matchedRow?.contains(input)).toBe(true);
+  expect(matchedRow?.contains(save)).toBe(true);
+  expect(input.getAttribute("min")).toBe("8");
+
+  fireEvent.change(input, { target: { value: "20" } });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(save);
+  await screen.findByText("Nex varyant stoğu 20 olarak kaydedildi.");
+
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  const [url, options] = fetchMock.mock.calls[1];
+  expect(url).toBe(`${apiUrl}/seller/marketplace-connections/trendyol/stock/${productId}/variants/blue`);
+  expect(options.method).toBe("PATCH");
+  expect(options.headers.Authorization).toBe("Bearer test-token");
+  expect(JSON.parse(options.body)).toEqual({
+    expectedBarcode: "8690000000001",
+    expectedStock: 36,
+    expectedReservedQuantity: 8,
+    newTotalStock: 20,
+  });
+});
