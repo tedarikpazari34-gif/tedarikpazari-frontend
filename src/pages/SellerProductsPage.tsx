@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import SellerLayout from "../components/SellerLayout";
+import SellerN11StockPreview from "../components/SellerN11StockPreview";
 import { useTranslation } from "react-i18next";
 import { unitLabel } from "../lib/unitLabel";
 
@@ -19,6 +20,7 @@ type Product = {
   rfqEnabled: boolean;
   isActive: boolean;
   isApproved: boolean;
+  n11StockPreviewAvailable?: boolean;
   createdAt: string;
   variants?: Array<{
     id: string;
@@ -685,6 +687,10 @@ export default function SellerProductsPage() {
                       value={`%${product.vatRate}`}
                     />
                   </div>
+
+                  {product.n11StockPreviewAvailable && (
+                    <SellerN11StockPreview apiUrl={`${BASE_URL}/api`} productId={product.id} />
+                  )}
 
                   {product.variants && product.variants.length > 0 && (
                     <details style={{
