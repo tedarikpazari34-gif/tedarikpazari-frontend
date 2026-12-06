@@ -149,10 +149,10 @@ export default function SellerN11ConnectionForm({
       <form onSubmit={save} autoComplete="off">
         <fieldset disabled={busy} style={{ display: "grid", gap: 10 }}>
           <legend>n11 mağazası ekle</legend>
-          <label>Mağaza numarası <input name="storeId" required
+          <label>Mağaza numarası <input name="storeId" autoComplete="off" required
             inputMode="numeric" pattern="[1-9][0-9]{0,19}" maxLength={20} /></label>
-          <label>API anahtarı <input name="appKey" type="password" required maxLength={512} /></label>
-          <label>Gizli anahtar <input name="appSecret" type="password" required maxLength={512} /></label>
+          <label>API anahtarı <input name="appKey" type="password" autoComplete="new-password" required maxLength={512} /></label>
+          <label>Gizli anahtar <input name="appSecret" type="password" autoComplete="new-password" required maxLength={512} /></label>
           <button type="submit" style={{ justifySelf: "start" }}>Mağazayı kaydet</button>
         </fieldset>
       </form>
