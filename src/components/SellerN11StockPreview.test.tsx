@@ -66,3 +66,52 @@ it("oturum yoksa API isteği göndermez", async () => {
     .toBe("Oturumunuz sona erdi. Yeniden giriş yapın.");
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+it("Trendyol varyantlarını ayrı gösterir ve eşleşmeyen barkoda stok yazmaz", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+    productId,
+    variants: [
+      {
+        variantId: "blue",
+        name: "Mavi",
+        barcode: "100",
+        matched: true,
+        currentStock: 20,
+        sourceStock: 5,
+        reservedQuantity: 8,
+        difference: -15,
+        belowReservation: true,
+      },
+      {
+        variantId: "red",
+        name: "Kırmızı",
+        barcode: "200",
+        matched: false,
+        currentStock: 14,
+        sourceStock: null,
+        reservedQuantity: 2,
+        difference: null,
+        belowReservation: null,
+      },
+    ],
+  })));
+  vi.stubGlobal("fetch", fetchMock);
+
+  render(<SellerN11StockPreview apiUrl={apiUrl} productId={productId} provider="trendyol" />);
+  fireEvent.click(screen.getByRole("button", { name: "Trendyol stok önizlemesi" }));
+
+  const matched = (await screen.findByText("Mavi")).closest("li");
+  const unmatched = screen.getByText("Kırmızı").closest("li");
+
+  expect(matched?.textContent).toContain("Trendyol stoğu5");
+  expect(matched?.textContent).toContain("Siparişlere ayrılan8");
+  expect(matched?.textContent).toContain("Stok farkı (Trendyol − Nex)-15");
+  expect(matched?.textContent).toContain("Trendyol stoğu, siparişlere ayrılan miktarın altında.");
+  expect(unmatched?.textContent).toContain("Barkod eşleşmedi");
+  expect(unmatched?.textContent).not.toContain("Stok farkı");
+
+  expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+    `${apiUrl}/seller/marketplace-connections/trendyol/stock-preview/${productId}`,
+    { headers: { Authorization: "Bearer test-token" }, cache: "no-store" },
+  );
+});

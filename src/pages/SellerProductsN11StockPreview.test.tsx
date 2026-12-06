@@ -21,7 +21,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("n11 stok önizlemesini yalnızca uygun ürün kartında açar", async () => {
+it("stok önizleme düğmelerini doğru pazaryeri kartında gösterir ve n11 önizlemesini açar", async () => {
   localStorage.setItem("token", "test-token");
   const product = {
     unitType: "ADET",
@@ -42,6 +42,7 @@ it("n11 stok önizlemesini yalnızca uygun ürün kartında açar", async () => 
     if (path === "/api/products/mine") {
       return respond([
         { ...product, id: "n11-product", title: "n11 ürünü", n11StockPreviewAvailable: true },
+        { ...product, id: "trendyol-product", title: "Trendyol ürünü", trendyolStockPreviewAvailable: true },
         { ...product, id: "manual-product", title: "Manuel ürün", n11StockPreviewAvailable: false },
       ]);
     }
@@ -66,6 +67,12 @@ it("n11 stok önizlemesini yalnızca uygun ürün kartında açar", async () => 
   const button = { name: "n11 stok önizlemesi" };
 
   expect(within(manualCard).queryByRole("button", button)).toBeNull();
+  const trendyolCard = screen.getByRole("heading", { name: "Trendyol ürünü" }).closest("article")!;
+  const trendyolButton = { name: "Trendyol stok önizlemesi" };
+  expect(within(trendyolCard).getByRole("button", trendyolButton)).toBeTruthy();
+  expect(within(trendyolCard).queryByRole("button", button)).toBeNull();
+  expect(within(n11Card).queryByRole("button", trendyolButton)).toBeNull();
+  expect(within(manualCard).queryByRole("button", trendyolButton)).toBeNull();
   fireEvent.click(within(n11Card).getByRole("button", button));
 
   const sourceStock = await within(n11Card).findByText("n11 stoğu");

@@ -21,6 +21,7 @@ type Product = {
   isActive: boolean;
   isApproved: boolean;
   n11StockPreviewAvailable?: boolean;
+  trendyolStockPreviewAvailable?: boolean;
   createdAt: string;
   variants?: Array<{
     id: string;
@@ -690,6 +691,13 @@ export default function SellerProductsPage() {
 
                   {product.n11StockPreviewAvailable && (
                     <SellerN11StockPreview apiUrl={`${BASE_URL}/api`} productId={product.id} />
+                  )}
+                  {product.trendyolStockPreviewAvailable && (
+                    <SellerN11StockPreview
+                      apiUrl={`${BASE_URL}/api`}
+                      productId={product.id}
+                      provider="trendyol"
+                    />
                   )}
 
                   {product.variants && product.variants.length > 0 && (

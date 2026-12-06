@@ -9,13 +9,24 @@ type Preview = {
   belowReservation: boolean | null;
 };
 
+type TrendyolPreview = {
+  productId: string;
+  variants: Array<Omit<Preview, "productId"> & {
+    variantId: string;
+    name: string;
+    barcode: string | null;
+    matched: boolean;
+  }>;
+};
+
 export default function SellerN11StockPreview({
-  apiUrl, productId,
-}: { apiUrl: string; productId: string }) {
+  apiUrl, productId, provider = "n11",
+}: { apiUrl: string; productId: string; provider?: "n11" | "trendyol" }) {
+  const providerName = provider === "trendyol" ? "Trendyol" : "n11";
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [preview, setPreview] = useState<Preview | null>(null);
+  const [preview, setPreview] = useState<Preview | TrendyolPreview | null>(null);
 
   async function loadPreview() {
     if (inFlight.current) return;
@@ -31,7 +42,7 @@ export default function SellerN11StockPreview({
     inFlight.current = true;
     setBusy(true);
     try {
-      const endpoint = `${apiUrl}/seller/marketplace-connections/n11/stock-preview/${encodeURIComponent(productId)}`;
+      const endpoint = `${apiUrl}/seller/marketplace-connections/${provider}/stock-preview/${encodeURIComponent(productId)}`;
       const response = await fetch(endpoint, {
         headers: { Authorization: `Bearer ${token}` },
         cache: "no-store",
@@ -39,21 +50,29 @@ export default function SellerN11StockPreview({
 
       if (!response.ok) {
         const messages: Record<number, string> = {
-          400: "n11 mağaza bilgilerini veya ürünün varyant durumunu kontrol edin.",
+          400: `${providerName} mağaza bilgilerini veya ürünün varyant durumunu kontrol edin.`,
           401: "Oturumunuz sona erdi. Yeniden giriş yapın.",
           403: "Bu ürün için stok önizlemesi yapma yetkiniz yok.",
-          404: "Ürün veya bağlı n11 ilanı bulunamadı.",
-          503: "n11 şu anda yanıt veremiyor. Bir süre sonra tekrar deneyin.",
+          404: `Ürün veya bağlı ${providerName} ilanı bulunamadı.`,
+          503: `${providerName} şu anda yanıt veremiyor. Bir süre sonra tekrar deneyin.`,
         };
-        setError(messages[response.status] ?? "n11 stok bilgisi alınamadı.");
+        setError(messages[response.status] ?? `${providerName} stok bilgisi alınamadı.`);
         return;
       }
 
-      const data: Preview = await response.json();
-      if (data.productId !== productId) throw new Error("Ürün eşleşmedi");
+      const data: Preview | TrendyolPreview = await response.json();
+      if (
+        !data ||
+        data.productId !== productId ||
+        (provider === "trendyol"
+          ? !("variants" in data) || !Array.isArray(data.variants)
+          : !("currentStock" in data))
+      ) {
+        throw new Error("Stok önizleme yanıtı geçersiz");
+      }
       setPreview(data);
     } catch {
-      setError("n11 stok bilgisi alınamadı.");
+      setError(`${providerName} stok bilgisi alınamadı.`);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -63,10 +82,40 @@ export default function SellerN11StockPreview({
   return (
     <div style={{ marginBlock: 12 }}>
       <button type="button" disabled={busy} onClick={() => void loadPreview()}>
-        {busy ? "n11 stoğu sorgulanıyor…" : "n11 stok önizlemesi"}
+        {busy ? `${providerName} stoğu sorgulanıyor…` : `${providerName} stok önizlemesi`}
       </button>
       {error && <p role="alert">{error}</p>}
-      {preview && (
+      {preview && "variants" in preview && (
+        <div role="status">
+          <ul>
+            {preview.variants.map((variant) => (
+              <li key={variant.variantId}>
+                <strong>{variant.name}</strong>
+                {variant.barcode && <span> · {variant.barcode}</span>}
+                <dl>
+                  <dt>Nex stoğu</dt>
+                  <dd>{variant.currentStock ?? "Belirtilmemiş"}</dd>
+                  <dt>Trendyol stoğu</dt>
+                  <dd>{!variant.matched ? "Barkod eşleşmedi" : variant.sourceStock ?? "Alınamadı"}</dd>
+                  <dt>Siparişlere ayrılan</dt>
+                  <dd>{variant.reservedQuantity}</dd>
+                  {variant.difference !== null && (
+                    <>
+                      <dt>Stok farkı (Trendyol − Nex)</dt>
+                      <dd>{variant.difference}</dd>
+                    </>
+                  )}
+                </dl>
+                {variant.belowReservation && (
+                  <p>Trendyol stoğu, siparişlere ayrılan miktarın altında.</p>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p>Bu önizleme stok miktarlarını değiştirmez.</p>
+        </div>
+      )}
+      {preview && "currentStock" in preview && (
         <div role="status">
           <dl>
             <dt>Nex stoğu</dt>
