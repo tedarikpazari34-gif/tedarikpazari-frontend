@@ -115,3 +115,73 @@ it("Trendyol varyantlarını ayrı gösterir ve eşleşmeyen barkoda stok yazmaz
     { headers: { Authorization: "Bearer test-token" }, cache: "no-store" },
   );
 });
+
+const n11StockSnapshot = {
+  productId,
+  currentStock: 36,
+  sourceStock: 5,
+  reservedQuantity: 8,
+  difference: -31,
+  belowReservation: true,
+};
+
+async function enterNewStock() {
+  const input = await screen.findByRole("spinbutton", { name: "Yeni Nex toplam stoğu" });
+  fireEvent.change(input, { target: { value: "20" } });
+}
+
+it("Nex stok kaydını açık satıcı onayıyla gönderir", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(n11StockSnapshot)))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      productId,
+      stockQuantity: 20,
+      reservedQuantity: 8,
+      availableStock: 12,
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+
+  openPreview();
+  await enterNewStock();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole("button", { name: "Nex stoğunu kaydet" }));
+
+  await screen.findByText("Nex toplam stoğu 20 olarak kaydedildi.");
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+  const [url, options] = fetchMock.mock.calls[1];
+  expect(url).toBe(`${apiUrl}/seller/marketplace-connections/n11/stock/${productId}`);
+  expect(options.method).toBe("PATCH");
+  expect(options.headers.Authorization).toBe("Bearer test-token");
+  expect(JSON.parse(options.body)).toEqual({
+    expectedStock: 36,
+    expectedReservedQuantity: 8,
+    newTotalStock: 20,
+  });
+  expect(screen.queryByRole("spinbutton", { name: "Yeni Nex toplam stoğu" })).toBeNull();
+});
+
+it("409 sonrasında eski önizlemeyi kapatır ve yeniden sorgulamaya izin verir", async () => {
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify(n11StockSnapshot)))
+    .mockResolvedValueOnce(new Response(null, { status: 409 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify({
+      ...n11StockSnapshot,
+      reservedQuantity: 10,
+    })));
+  vi.stubGlobal("fetch", fetchMock);
+
+  openPreview();
+  await enterNewStock();
+  fireEvent.click(screen.getByRole("button", { name: "Nex stoğunu kaydet" }));
+
+  await screen.findByText("Ürün, stok veya rezervasyon değişti. Önizlemeyi yeniden açın.");
+  expect(screen.queryByRole("button", { name: "Nex stoğunu kaydet" })).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "n11 stok önizlemesi" }));
+
+  const updatedInput = await screen.findByRole("spinbutton", { name: "Yeni Nex toplam stoğu" });
+  expect(updatedInput.getAttribute("min")).toBe("10");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(3);
+});

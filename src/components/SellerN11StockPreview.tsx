@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 type Preview = {
   productId: string;
@@ -26,11 +26,14 @@ export default function SellerN11StockPreview({
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [savedStock, setSavedStock] = useState<number | null>(null);
+  const [saving, setSaving] = useState(false);
   const [preview, setPreview] = useState<Preview | TrendyolPreview | null>(null);
 
   async function loadPreview() {
     if (inFlight.current) return;
     setError("");
+    setSavedStock(null);
     setPreview(null);
 
     const token = localStorage.getItem("token");
@@ -79,12 +82,86 @@ export default function SellerN11StockPreview({
     }
   }
 
+  async function saveN11Stock(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (inFlight.current || provider !== "n11" || !preview || !("currentStock" in preview)) {
+      return;
+    }
+
+    setError("");
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setError("Oturumunuz sona erdi. Yeniden giriş yapın.");
+      return;
+    }
+
+    const rawStock = String(new FormData(event.currentTarget).get("newTotalStock") ?? "").trim();
+    const newTotalStock = Number(rawStock);
+    if (
+      !/^[0-9]+$/.test(rawStock) ||
+      !Number.isSafeInteger(newTotalStock) ||
+      newTotalStock > 2147483647 ||
+      newTotalStock < preview.reservedQuantity
+    ) {
+      setError("Toplam stok, siparişlere ayrılan miktardan az olmayan bir tam sayı olmalı.");
+      return;
+    }
+
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      const endpoint = `${apiUrl}/seller/marketplace-connections/n11/stock/${encodeURIComponent(productId)}`;
+      const response = await fetch(endpoint, {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          expectedStock: preview.currentStock,
+          expectedReservedQuantity: preview.reservedQuantity,
+          newTotalStock,
+        }),
+      });
+      if (response.status === 409 || response.status === 404) {
+        setPreview(null);
+        setError("Ürün, stok veya rezervasyon değişti. Önizlemeyi yeniden açın.");
+        return;
+      }
+      if (!response.ok) {
+        setError(response.status === 401
+          ? "Oturumunuz sona erdi. Yeniden giriş yapın."
+          : "Nex stoğu kaydedilemedi. Önizlemeyi yenileyip tekrar deneyin.");
+        return;
+      }
+
+      const result = await response.json();
+      if (result?.productId !== productId || result.stockQuantity !== newTotalStock) {
+        setPreview(null);
+        setError("Kayıt sonucu doğrulanamadı. Güncel stoğu görmek için önizlemeyi yeniden açın.");
+        return;
+      }
+
+      setPreview(null);
+      setSavedStock(result.stockQuantity);
+    } catch {
+      setPreview(null);
+      setError("Kayıt sonucu doğrulanamadı. Güncel stoğu görmek için önizlemeyi yeniden açın.");
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+    }
+  }
+
   return (
     <div style={{ marginBlock: 12 }}>
-      <button type="button" disabled={busy} onClick={() => void loadPreview()}>
+      <button type="button" disabled={busy || saving} onClick={() => void loadPreview()}>
         {busy ? `${providerName} stoğu sorgulanıyor…` : `${providerName} stok önizlemesi`}
       </button>
       {error && <p role="alert">{error}</p>}
+      {savedStock !== null && (
+        <p role="status">Nex toplam stoğu {savedStock} olarak kaydedildi.</p>
+      )}
       {preview && "variants" in preview && (
         <div role="status">
           <ul>
@@ -136,6 +213,25 @@ export default function SellerN11StockPreview({
           )}
           <p>Bu önizleme stok miktarlarını değiştirmez.</p>
         </div>
+      )}
+      {provider === "n11" && preview && "currentStock" in preview && (
+        <form onSubmit={saveN11Stock}>
+          <label>
+            Yeni Nex toplam stoğu
+            <input
+              type="number"
+              name="newTotalStock"
+              required
+              min={preview.reservedQuantity}
+              max={2147483647}
+              step={1}
+              disabled={saving}
+            />
+          </label>
+          <button type="submit" disabled={saving}>
+            {saving ? "Kaydediliyor…" : "Nex stoğunu kaydet"}
+          </button>
+        </form>
       )}
     </div>
   );
