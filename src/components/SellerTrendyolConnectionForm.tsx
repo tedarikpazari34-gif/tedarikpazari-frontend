@@ -1,4 +1,5 @@
 import SellerTrendyolProductList from "./SellerTrendyolProductList";
+import MarketplaceStockCheckSettings from "./MarketplaceStockCheckSettings";
 import type { CategoryNode } from "./SellerTrendyolPreviewForm";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -255,6 +256,14 @@ export default function SellerTrendyolConnectionForm({ apiUrl, getToken, onPrevi
         </button>
       )}
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+      {connectionId && (
+        <MarketplaceStockCheckSettings
+          key={`stock-check-settings-${connectionId}`}
+          apiUrl={apiUrl}
+          connectionId={connectionId}
+          getToken={getToken}
+        />
+      )}
       {connectionId && (
         <SellerTrendyolProductList
           key={connectionId}

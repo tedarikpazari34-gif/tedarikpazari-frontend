@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import AdminSidebar from '../components/admin/AdminSidebar';
 import AdminProductRevisions from '../components/admin/AdminProductRevisions';
+import AdminMarketplaceStockChecks from '../components/admin/AdminMarketplaceStockChecks';
 
 const API = (
   import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api"
@@ -267,6 +268,7 @@ export default function AdminProductsPage() {
         >
           {t("adminProductsPage.title")}
         </h1>
+        <AdminMarketplaceStockChecks apiUrl={API} token={token} />
 
         <section style={{
           background: "#ffffff",

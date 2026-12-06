@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
 import MarketplacePreviewForm, { type CategoryNode } from "./SellerTrendyolPreviewForm";
+import MarketplaceStockCheckSettings from "./MarketplaceStockCheckSettings";
 
 type Props = {
   apiUrl: string;
@@ -171,6 +172,14 @@ export default function SellerN11ConnectionForm({
         <button type="button" disabled={!storeId} onClick={() => loadProducts(0)}>Ürünleri getir</button>
       </fieldset>
 
+      {storeId && (
+        <MarketplaceStockCheckSettings
+          key={storeId}
+          apiUrl={apiUrl}
+          connectionId={storeId}
+          getToken={getToken}
+        />
+      )}
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       {products && (
         <div>
