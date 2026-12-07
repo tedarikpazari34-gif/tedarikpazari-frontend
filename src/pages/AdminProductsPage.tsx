@@ -1,3 +1,4 @@
+import AdminStockPriceJobs from '../components/admin/AdminStockPriceJobs';
 import { assertAdminProductApprovalResponse } from "../lib/adminProductApprovalResponse";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -269,6 +270,7 @@ export default function AdminProductsPage() {
           {t("adminProductsPage.title")}
         </h1>
         <AdminMarketplaceStockChecks apiUrl={API} token={token} />
+        <AdminStockPriceJobs apiUrl={API} token={token} />
 
         <section style={{
           background: "#ffffff",

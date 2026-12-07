@@ -141,7 +141,7 @@ export default function SellerImportHistory({
                       {job.originalFileName || "İsimsiz dosya"}
                     </strong>
                     <p style={{ color: "#475569", margin: "7px 0" }}>
-                      {job.source} · {labels[job.status] || job.status}
+                      {job.source === "STOCK_PRICE" ? "Toplu stok ve fiyat" : job.source} · {labels[job.status] || job.status}
                       {" · "}
                       {new Date(job.createdAt).toLocaleString("tr-TR")}
                     </p>

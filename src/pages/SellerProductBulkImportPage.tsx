@@ -1,3 +1,4 @@
+import SellerStockPriceForm from "../components/SellerStockPriceForm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import SellerLayout from "../components/SellerLayout";
 import SellerXmlFeedManager from "../components/SellerXmlFeedManager";
@@ -41,7 +42,7 @@ type ImportStatus =
 
 type ImportJob = {
   id: string;
-  source: "EXCEL" | "XML" | "API";
+  source: "EXCEL" | "XML" | "API" | "STOCK_PRICE";
   status: ImportStatus;
   originalFileName: string | null;
   totalRows: number;
@@ -62,6 +63,9 @@ type ImportJob = {
 };
 
 type NormalizedRow = {
+  variantName?: string | null;
+  stock?: { before: number | null; after: number; reserved: number };
+  price?: { before: string | null; after: string };
   sku?: string | null;
   title?: string | null;
   categoryPath?: string | null;
@@ -446,7 +450,9 @@ export default function SellerProductBulkImportPage() {
 
       if (currentJob.status === "COMPLETED") {
         setNotice(
-          `İçe aktarma tamamlandı. ${currentJob.processedRows} satır başarıyla işlendi (değişiklik olmayanlar dahil), ${currentJob.errorRows} hatalı. Yeni ürünler ve içerik revizyonları yönetici onayına tabidir; işlem tamamlanması satışa açıldıkları anlamına gelmez.`,
+          currentJob.source === "STOCK_PRICE"
+            ? `Toplu stok ve fiyat işlemi tamamlandı. ${currentJob.updateRows} güncellendi, ${currentJob.unchangedRows} değişmedi, ${currentJob.errorRows} hatalı.`
+            : `İçe aktarma tamamlandı. ${currentJob.processedRows} satır başarıyla işlendi (değişiklik olmayanlar dahil), ${currentJob.errorRows} hatalı. Yeni ürünler ve içerik revizyonları yönetici onayına tabidir; işlem tamamlanması satışa açıldıkları anlamına gelmez.`,
         );
       } else {
         setNotice("İşlem durumu güncellendi.");
@@ -515,6 +521,7 @@ export default function SellerProductBulkImportPage() {
           categories={categories}
         />
         <SellerXmlFeedManager />
+        <SellerStockPriceForm apiUrl={API_URL} getToken={getToken} onPreviewCreated={openHistoryJob} />
         <SellerImportHistory
           onOpen={openHistoryJob}
           onDownloadErrors={(jobId) =>
@@ -908,7 +915,7 @@ export default function SellerProductBulkImportPage() {
                 <div>
                   <h2 style={sectionTitleStyle}>Ön Kontrol Sonucu</h2>
                   <p style={sectionTextStyle}>
-                    {job.originalFileName || `${job.source} dosyası`} · Kaynak:{" "}<strong>{job.source}</strong> · Durum:{" "}
+                    {job.originalFileName || `${job.source} dosyası`} · Kaynak:{" "}<strong>{job.source === "STOCK_PRICE" ? "Toplu stok ve fiyat" : job.source}</strong> · Durum:{" "}
                     <strong>{job.status}</strong>
                   </p>
                 </div>
@@ -1024,9 +1031,19 @@ export default function SellerProductBulkImportPage() {
                           <th style={thStyle}>Satır</th>
                           <th style={thStyle}>SKU</th>
                           <th style={thStyle}>Ürün</th>
-                          <th style={thStyle}>Kategori</th>
-                          <th style={thStyle}>Fiyat</th>
-                          <th style={thStyle}>MOQ / Artış</th>
+                          {job?.source === "STOCK_PRICE" ? (
+                            <>
+                              <th style={thStyle}>Toplam stok (önce → sonra)</th>
+                              <th style={thStyle}>Siparişlere ayrılan</th>
+                              <th style={thStyle}>Fiyat (önce → sonra)</th>
+                            </>
+                          ) : (
+                            <>
+                              <th style={thStyle}>Kategori</th>
+                              <th style={thStyle}>Fiyat</th>
+                              <th style={thStyle}>MOQ / Artış</th>
+                            </>
+                          )}
                           <th style={thStyle}>Durum</th>
                           <th style={thStyle}>Hata</th>
                         </tr>
@@ -1035,7 +1052,7 @@ export default function SellerProductBulkImportPage() {
                         {rows.rows.map((row) => {
                           const normalized = row.normalized || {};
                           const errorText = Array.isArray(row.errors)
-                            ? row.errors.map(String).join(" · ")
+                            ? row.errors.map(String).join(" · ") || "—"
                             : row.errors
                               ? String(row.errors)
                               : "—";
@@ -1043,15 +1060,35 @@ export default function SellerProductBulkImportPage() {
                             <tr key={row.id}>
                               <td style={tdStyle}>{row.rowNumber}</td>
                               <td style={tdStyle}>{row.sku || normalized.sku || "—"}</td>
-                              <td style={tdStyle}>{normalized.title || "—"}</td>
-                              <td style={tdStyle}>{normalized.categoryPath || "—"}</td>
                               <td style={tdStyle}>
-                                {normalized.basePrice ?? "—"}
+                                {normalized.title || "—"}
+                                {job?.source === "STOCK_PRICE" && normalized.variantName
+                                  ? ` / ${normalized.variantName}` : ""}
                               </td>
-                              <td style={tdStyle}>
-                                {normalized.moq ?? "—"} /{" "}
-                                {normalized.quantityStep ?? "—"}
-                              </td>
+                              {job?.source === "STOCK_PRICE" ? (
+                                <>
+                                  <td style={tdStyle}>
+                                    {normalized.stock
+                                      ? `${normalized.stock.before ?? "Belirtilmemiş"} → ${normalized.stock.after}`
+                                      : "Değişmeyecek"}
+                                  </td>
+                                  <td style={tdStyle}>{normalized.stock?.reserved ?? "—"}</td>
+                                  <td style={tdStyle}>
+                                    {normalized.price
+                                      ? `${normalized.price.before ?? "Belirtilmemiş"} → ${normalized.price.after} TL`
+                                      : "Değişmeyecek"}
+                                  </td>
+                                </>
+                              ) : (
+                                <>
+                                  <td style={tdStyle}>{normalized.categoryPath || "—"}</td>
+                                  <td style={tdStyle}>{normalized.basePrice ?? "—"}</td>
+                                  <td style={tdStyle}>
+                                    {normalized.moq ?? "—"} /{" "}
+                                    {normalized.quantityStep ?? "—"}
+                                  </td>
+                                </>
+                              )}
                               <td style={tdStyle}>
                                 <span style={actionBadgeStyle(row.action)}>
                                   {actionLabels[row.action]}
