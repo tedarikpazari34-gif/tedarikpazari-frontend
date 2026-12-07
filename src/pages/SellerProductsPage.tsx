@@ -20,6 +20,8 @@ type Product = {
   rfqEnabled: boolean;
   isActive: boolean;
   isApproved: boolean;
+  marketplaceRejectedAt?: string | null;
+  marketplaceRejectionReason?: string | null;
   n11StockPreviewAvailable?: boolean;
   trendyolStockPreviewAvailable?: boolean;
   createdAt: string;
@@ -327,7 +329,7 @@ export default function SellerProductsPage() {
       (statusFilter === "ACTIVE" && product.isActive) ||
       (statusFilter === "INACTIVE" && !product.isActive) ||
       (statusFilter === "APPROVED" && product.isApproved) ||
-      (statusFilter === "PENDING" && !product.isApproved);
+      (statusFilter === "PENDING" && !product.isApproved && !product.marketplaceRejectedAt);
 
     return matchesSearch && matchesStatus;
   });
@@ -632,6 +634,16 @@ export default function SellerProductsPage() {
 
                   <h2 style={productTitleStyle}>{product.title}</h2>
 
+                  {product.marketplaceRejectedAt && (
+                    <p style={{ color: "#991b1b", overflowWrap: "anywhere" }}>
+                      <strong>Ret gerekçesi:</strong>{" "}
+                      {product.marketplaceRejectionReason?.trim() || "Ret gerekçesi kaydedilmemiş."}
+                    </p>
+                  )}
+                  {product.isApproved && !product.isActive && !product.marketplaceRejectedAt && (
+                    <p>Ürün onaylı ve şu anda pasif.</p>
+                  )}
+
                   <p style={descriptionStyle}>
                     {product.description || t("sellerProductsPage.noDescription")}
                   </p>
@@ -836,7 +848,7 @@ export default function SellerProductsPage() {
                           : pendingBadgeStyle),
                       }}
                     >
-                      {product.isApproved
+                      {product.marketplaceRejectedAt ? "Reddedildi" : product.isApproved
                         ? `✓ ${t("sellerProductsPage.approved")}`
                         : `⏳ ${t("sellerProductsPage.pendingApproval")}`}
                     </span>
