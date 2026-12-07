@@ -137,7 +137,7 @@ it("reddedilen ürünü onay bekleyenlerden ayırır ve pasif ürünü açıklar
   expect(within(rejected).getByText(/Ürün görseli eksik\./)).toBeTruthy();
   expect(screen.getByText("Ürün onaylı ve şu anda pasif.")).toBeTruthy();
 
-  fireEvent.click(screen.getByRole("button", { name: "Onay Bekleyen", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: /^Onay Bekleyen$/ }));
   expect(screen.getByRole("heading", { name: "İncelenen ürün" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Reddedilen ürün" })).toBeNull();
   expect(screen.queryByRole("heading", { name: "Onaylı pasif ürün" })).toBeNull();
