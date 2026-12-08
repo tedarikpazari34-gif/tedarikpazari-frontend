@@ -492,6 +492,19 @@ export default function AdminProductsPage() {
                 {product.marketplaceProvider === "TRENDYOL" && <p>Kaynak: Trendyol</p>}
                 {product.marketplaceProvider === "N11" && <p>Kaynak: n11</p>}
                 {product.marketplaceProvider === "AMAZON" && <p>Kaynak: Amazon</p>}
+                {product.marketplaceResubmittedAt && (
+                  <div>
+                    <p>
+                      Yeniden başvuru tarihi{" "}
+                      <time dateTime={product.marketplaceResubmittedAt}>
+                        {new Date(product.marketplaceResubmittedAt).toLocaleString(locale)}
+                      </time>
+                    </p>
+                    {product.marketplacePreviousRejectionReason && (
+                      <p><strong>Önceki ret gerekçesi</strong> {product.marketplacePreviousRejectionReason}</p>
+                    )}
+                  </div>
+                )}
                 {product.marketplaceRejectedAt && (
                   <p><strong>Reddedildi:</strong> {product.marketplaceRejectionReason}</p>
                 )}

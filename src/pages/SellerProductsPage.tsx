@@ -21,6 +21,7 @@ type Product = {
   isActive: boolean;
   isApproved: boolean;
   marketplaceRejectedAt?: string | null;
+  marketplaceResubmittedAt?: string | null;
   marketplaceRejectionReason?: string | null;
   n11StockPreviewAvailable?: boolean;
   trendyolStockPreviewAvailable?: boolean;
@@ -238,6 +239,9 @@ export default function SellerProductsPage() {
     }
   };
 
+  const [resubmittingProductId, setResubmittingProductId] = useState<string | null>(null);
+  const [resubmitError, setResubmitError] = useState<{ id: string; text: string } | null>(null);
+
   const loadProducts = async () => {
     try {
       setLoading(true);
@@ -443,6 +447,49 @@ export default function SellerProductsPage() {
     }
   };
 
+  const resubmitMarketplaceProduct = async (product: Product) => {
+    if (resubmittingProductId) return;
+
+    const token = localStorage.getItem("token");
+    if (!token) {
+      setResubmitError({ id: product.id, text: t("sellerProductsPage.loginAgain") });
+      return;
+    }
+
+    const api = (
+      import.meta.env.VITE_API_URL || "https://tedarik-backend.onrender.com/api"
+    ).replace(/\/$/, "");
+
+    setResubmittingProductId(product.id);
+    setResubmitError(null);
+    try {
+      const response = await fetch(
+        `${api}/products/${encodeURIComponent(product.id)}/marketplace-resubmit`,
+        { method: "POST", headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        setResubmitError({
+          id: product.id,
+          text: typeof body?.message === "string"
+            ? body.message
+            : "Ürün yeniden onaya gönderilemedi.",
+        });
+        return;
+      }
+
+      await loadProducts();
+    } catch {
+      setResubmitError({
+        id: product.id,
+        text: "Ürün durumu alınamadı. Sayfayı yenileyin.",
+      });
+    } finally {
+      setResubmittingProductId(null);
+    }
+  };
+
   const toggleProductActive = async (product: Product) => {
     const nextActive = !product.isActive;
 
@@ -639,6 +686,25 @@ export default function SellerProductsPage() {
                       <strong>Ret gerekçesi:</strong>{" "}
                       {product.marketplaceRejectionReason?.trim() || "Ret gerekçesi kaydedilmemiş."}
                     </p>
+                  )}
+                  {!product.isApproved && product.marketplaceRejectedAt && (
+                    <div>
+                      <button
+                        type="button"
+                        disabled={resubmittingProductId !== null}
+                        onClick={() => void resubmitMarketplaceProduct(product)}
+                      >
+                        {resubmittingProductId === product.id
+                          ? "Gönderiliyor…"
+                          : "Yeniden onaya gönder"}
+                      </button>
+                      {resubmitError?.id === product.id && (
+                        <p role="alert">{resubmitError.text}</p>
+                      )}
+                    </div>
+                  )}
+                  {!product.isApproved && !product.marketplaceRejectedAt && product.marketplaceResubmittedAt && (
+                    <p>Yeniden onaya gönderildi. Yönetici kararı bekleniyor.</p>
                   )}
                   {product.isApproved && !product.isActive && !product.marketplaceRejectedAt && (
                     <p>Ürün onaylı ve şu anda pasif.</p>
