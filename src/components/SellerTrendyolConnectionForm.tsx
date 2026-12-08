@@ -262,6 +262,7 @@ export default function SellerTrendyolConnectionForm({ apiUrl, getToken, onPrevi
           apiUrl={apiUrl}
           connectionId={connectionId}
           getToken={getToken}
+          onPreviewCreated={onPreviewCreated}
         />
       )}
       {connectionId && (

@@ -178,6 +178,7 @@ export default function SellerN11ConnectionForm({
           apiUrl={apiUrl}
           connectionId={storeId}
           getToken={getToken}
+          onPreviewCreated={onPreviewCreated}
         />
       )}
       {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}

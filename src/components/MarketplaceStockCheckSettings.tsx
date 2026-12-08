@@ -8,6 +8,7 @@ type StockCheckResult = {
   differences: Array<{
     productId: string;
     title: string;
+    variantId?: string | null;
     variantName: string | null;
     currentStock: number | null;
     sourceStock: number;
@@ -43,14 +44,16 @@ type Props = {
   apiUrl: string;
   connectionId: string;
   getToken: () => string | null;
+  onPreviewCreated?: (id: string) => void | Promise<void>;
 };
 
 export default function MarketplaceStockCheckSettings({
-  apiUrl, connectionId, getToken,
+  apiUrl, connectionId, getToken, onPreviewCreated,
 }: Props) {
   const inFlight = useRef(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selectedRows, setSelectedRows] = useState<number[]>([]);
   const [isActive, setIsActive] = useState(false);
   const [intervalMinutes, setIntervalMinutes] = useState("60");
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
@@ -102,12 +105,57 @@ export default function MarketplaceStockCheckSettings({
       }
 
       setSettings(data);
+      setSelectedRows([]);
       setIsActive(data.isActive);
       setIntervalMinutes(String(data.intervalMinutes));
       if (input) setNotice({ text: "Stok kontrolü ayarı kaydedildi.", error: false });
     } catch (error) {
       setNotice({
         text: error instanceof Error ? error.message : "İşlem tamamlanamadı.",
+        error: true,
+      });
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function previewDifferences() {
+    const checkedAt = settings?.lastCheckedAt;
+    if (inFlight.current || !checkedAt || !selectedRows.length || !onPreviewCreated) return;
+
+    const token = getToken();
+    if (!token) {
+      setNotice({ text: "Oturumunuz sona erdi. Yeniden giriş yapın.", error: true });
+      return;
+    }
+
+    inFlight.current = true;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const base = apiUrl.replace(/\/$/, "");
+      const url = `${base}/seller/marketplace-connections/${encodeURIComponent(connectionId)}/stock-check-preview`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ checkedAt, rowIndexes: selectedRows }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || typeof data?.id !== "string" || !data.id) {
+        throw new Error(typeof data?.message === "string"
+          ? data.message
+          : "Stok farkı önizlemesi oluşturulamadı.");
+      }
+
+      await onPreviewCreated(data.id);
+      setSelectedRows([]);
+    } catch (error) {
+      setNotice({
+        text: error instanceof Error ? error.message : "Önizleme açılamadı.",
         error: true,
       });
     } finally {
@@ -179,6 +227,7 @@ export default function MarketplaceStockCheckSettings({
                     <caption>Son başarılı kontroldeki stok farkları</caption>
                     <thead>
                       <tr>
+                        {onPreviewCreated && <th scope="col">Seç</th>}
                         <th scope="col">Ürün / varyant</th>
                         <th scope="col">Nex</th>
                         <th scope="col">Mağaza</th>
@@ -190,6 +239,24 @@ export default function MarketplaceStockCheckSettings({
                     <tbody>
                       {settings.lastResult.differences.map((item, index) => (
                         <tr key={`${item.productId}-${index}`}>
+                          {onPreviewCreated && (
+                            <td>
+                              <input
+                                type="checkbox"
+                                aria-label={[item.title, item.variantName].filter(Boolean).join(" / ")}
+                                checked={selectedRows.includes(index)}
+                                disabled={busy || !settings.lastCheckedAt ||
+                                  item.variantId === undefined || item.belowReservation ||
+                                  item.sourceStock < item.reservedQuantity}
+                                onChange={(event) => {
+                                  const checked = event.target.checked;
+                                  setSelectedRows((current) => checked
+                                    ? [...current, index]
+                                    : current.filter((value) => value !== index));
+                                }}
+                              />
+                            </td>
+                          )}
                           <th scope="row">{item.title}{item.variantName ? ` / ${item.variantName}` : ""}</th>
                           <td>{item.currentStock ?? "Belirtilmemiş"}</td>
                           <td>{item.sourceStock}</td>
@@ -200,6 +267,15 @@ export default function MarketplaceStockCheckSettings({
                       ))}
                     </tbody>
                   </table>
+                  {onPreviewCreated && (
+                    <button
+                      type="button"
+                      disabled={busy || selectedRows.length === 0}
+                      onClick={() => void previewDifferences()}
+                    >
+                      Seçilenleri önizle
+                    </button>
+                  )}
                 </div>
               )}
               {settings.lastResult.differenceCount > settings.lastResult.differences.length && (
