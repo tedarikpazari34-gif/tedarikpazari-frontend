@@ -1,3 +1,4 @@
+import "./SellerProductsPage.css";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import SellerLayout from "../components/SellerLayout";
 import SellerN11StockPreview from "../components/SellerN11StockPreview";
@@ -651,10 +652,21 @@ export default function SellerProductsPage() {
               </div>
             )}
 
-          <div style={gridStyle}>
+          <div className="seller-product-list">
+            {filteredProducts.length > 0 && (
+              <div className="seller-product-head" aria-hidden="true">
+                <span>Ürün</span>
+                <span>Birim fiyat</span>
+                <span>Min. sipariş</span>
+                <span>Stok durumu</span>
+                <span>Yayın durumu</span>
+                <span>İşlemler</span>
+              </div>
+            )}
             {filteredProducts.map((product) => (
-              <article key={product.id} style={cardStyle}>
-                <div style={imageWrapStyle}>
+              <article key={product.id} className="seller-product-row">
+                <div className="seller-product-identity">
+                  <div className="seller-product-thumbnail">
                   {product.imageUrl ? (
                     <img
                       src={
@@ -670,17 +682,147 @@ export default function SellerProductsPage() {
                       {t("sellerProductsPage.noImage")}
                     </div>
                   )}
-
-
+                  </div>
+                  <div>
+                    <h2 style={productTitleStyle}>{product.title}</h2>
+                    <div style={categoryStyle}>
+                      {product.category?.name || t("sellerProductsPage.noCategory")}
+                    </div>
+                  </div>
                 </div>
 
-                <div style={contentStyle}>
-                  <div style={categoryStyle}>
-                    {product.category?.name || t("sellerProductsPage.noCategory")}
-                  </div>
+                <div className="seller-product-cell">
+                  <span className="seller-product-mobile-label">Birim fiyat</span>
+                  <strong>{Number(product.basePrice || 0).toLocaleString(locale)} ₺</strong>
+                  <small>KDV dahil / {unitLabel(product.unitType, t)}</small>
+                </div>
 
-                  <h2 style={productTitleStyle}>{product.title}</h2>
+                <div className="seller-product-cell">
+                  <span className="seller-product-mobile-label">Min. sipariş</span>
+                  <strong>{product.moq} {unitLabel(product.unitType, t)}</strong>
+                </div>
 
+                <div className="seller-product-cell">
+                  <span className="seller-product-mobile-label">Stok durumu</span>
+                  <strong>{product.stockType === "STOCK" ? "Stoktan teslim" : "Sipariş üzerine"}</strong>
+                  {product.leadTimeDays != null && <small>{product.leadTimeDays} iş gününde hazırlanır</small>}
+                </div>
+
+                <div className="seller-product-cell">
+                  <span className="seller-product-mobile-label">Yayın durumu</span>
+                  <span className="seller-product-status" data-status={
+                    product.marketplaceRejectedAt ? "rejected"
+                      : !product.isApproved ? "pending"
+                        : product.isActive ? "live" : "inactive"
+                  }>
+                    {product.marketplaceRejectedAt ? "Reddedildi"
+                      : !product.isApproved ? t("sellerProductsPage.pendingApproval")
+                        : product.isActive ? "Yayında" : "Ürün onaylı ve şu anda pasif."}
+                  </span>
+                </div>
+
+                <div className="seller-product-actions">
+                      <a
+                        href={`/seller/products/${product.id}/edit`}
+                        style={editButtonStyle}
+                        aria-label={`${product.title} ürününü düzenle`}
+                      >
+                        Düzenle
+                      </a>
+                  <details className="seller-product-menu" onKeyDown={(event) => {
+                    if (event.key === "Escape" && event.currentTarget.open) {
+                      event.stopPropagation();
+                      event.currentTarget.open = false;
+                      event.currentTarget.querySelector("summary")?.focus();
+                    }
+                  }}>
+                    <summary aria-label={`${product.title} için diğer işlemler`}>⋯</summary>
+                    <div className="seller-product-menu-items" onClick={(event) => {
+                      if ((event.target as HTMLElement).closest("button, a")) {
+                        const menu = event.currentTarget.closest("details");
+                        if (menu) {
+                          menu.open = false;
+                          menu.querySelector("summary")?.focus();
+                        }
+                      }
+                    }}>
+<a
+                        href={`/seller/products/${product.id}/view`}
+                        style={viewButtonStyle}
+                        aria-label={`${product.title} ürününü görüntüle`}
+                      >
+                        Görüntüle
+                      </a>
+<button
+                      type="button"
+                      onClick={() => void openRevisionHistory(product.id)}
+                      aria-expanded={openRevisionProductId === product.id}
+                      aria-controls={`revisions-${product.id}`}
+                      style={{
+                        padding: "11px 14px",
+                        borderRadius: 12,
+                        border: "1px solid #0f766e",
+                        background: "#f0fdfa",
+                        color: "#0f766e",
+                        fontWeight: 800,
+                        cursor: "pointer",
+                      }}
+                    >
+                      {openRevisionProductId === product.id
+                        ? "Revizyon Geçmişini Kapat"
+                        : "Revizyon Geçmişi"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleProductActive(product)}
+                      disabled={!product.isApproved && !product.isActive}
+                      aria-label={
+                        !product.isApproved && !product.isActive
+                          ? `${product.title} onay bekliyor`
+                          : product.isActive
+                            ? `${product.title} ürününü yayından kaldır`
+                            : `${product.title} ürününü yeniden yayınla`
+                      }
+                      style={
+                        !product.isApproved && !product.isActive
+                          ? pendingButtonStyle
+                          : product.isActive
+                            ? deactivateButtonStyle
+                            : activateButtonStyle
+                      }
+                    >
+                      {!product.isApproved && !product.isActive
+                        ? "Onay Bekleniyor"
+                        : product.isActive
+                          ? "Yayından Kaldır"
+                            : "Yeniden Yayınla"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => archiveProduct(product)}
+                      disabled={archivingProductId !== null}
+                      aria-label={`${product.title} ürününü sil`}
+                      style={{
+                        padding: "10px 8px",
+                        border: "1px solid #fca5a5",
+                        borderRadius: 10,
+                        background: "#fee2e2",
+                        minWidth: 0,
+                        color: "#b91c1c",
+                        fontWeight: 600,
+                        cursor: archivingProductId !== null ? "wait" : "pointer",
+                        opacity: archivingProductId !== null ? 0.6 : 1,
+                      }}
+                    >
+                        {archivingProductId === product.id ? "Siliniyor..." : "Sil"}
+                    </button>
+                    </div>
+                  </details>
+                </div>
+
+                {(product.marketplaceRejectedAt ||
+                  (!product.isApproved && product.marketplaceResubmittedAt)) && (
+                  <div className="seller-product-extra">
                   {product.marketplaceRejectedAt && (
                     <p style={{ color: "#991b1b", overflowWrap: "anywhere" }}>
                       <strong>Ret gerekçesi:</strong>{" "}
@@ -706,67 +848,16 @@ export default function SellerProductsPage() {
                   {!product.isApproved && !product.marketplaceRejectedAt && product.marketplaceResubmittedAt && (
                     <p>Yeniden onaya gönderildi. Yönetici kararı bekleniyor.</p>
                   )}
-                  {product.isApproved && !product.isActive && !product.marketplaceRejectedAt && (
-                    <p>Ürün onaylı ve şu anda pasif.</p>
-                  )}
-
-                  <p style={descriptionStyle}>
-                    {product.description || t("sellerProductsPage.noDescription")}
-                  </p>
-
-                  <div style={priceStyle}>
-                    <div>
-                      {Number(product.basePrice || 0).toLocaleString(locale)} ₺
-                      <span
-                        style={{
-                          marginLeft: 6,
-                          fontSize: 14,
-                          fontWeight: 700,
-                          color: "#64748b",
-                        }}
-                      >
-                        / {unitLabel(product.unitType, t)}
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: 4,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: "#64748b",
-                      }}
-                    >
-                      KDV dahil birim fiyat
-                    </div>
                   </div>
+                )}
 
-                  <div style={detailsGridStyle}>
-                    <Info
-                      label="Minimum Sipariş"
-                      value={`${product.moq} ${unitLabel(product.unitType, t)}`}
-                    />
-
-                    <Info
-                      label="Kargoya Hazırlama"
-                      value={`${product.leadTimeDays} iş günü`}
-                    />
-
-                    <Info
-                      label="Stok Durumu"
-                      value={
-                        product.stockType === "STOCK"
-                          ? "Stoktan Teslim"
-                          : "Sipariş Üzerine"
-                      }
-                    />
-
-                    <Info
-                      label={t("sellerProductsPage.vat")}
-                      value={`%${product.vatRate}`}
-                    />
-                  </div>
-
+                {(product.description || product.vatRate != null ||
+                  product.n11StockPreviewAvailable || product.trendyolStockPreviewAvailable ||
+                  !!product.variants?.length) && (
+                  <details className="seller-product-extra seller-product-detail">
+                    <summary>Ürün ve stok ayrıntıları</summary>
+                    {product.description && <p style={descriptionStyle}>{product.description}</p>}
+                    {product.vatRate != null && <p>KDV %{product.vatRate}</p>}
                   {product.n11StockPreviewAvailable && (
                     <SellerN11StockPreview apiUrl={`${BASE_URL}/api`} productId={product.id} />
                   )}
@@ -904,75 +995,12 @@ export default function SellerProductsPage() {
                       })}
                     </details>
                   )}
+                  </details>
+                )}
 
-                  <div style={badgeRowStyle}>
-                    <span
-                      style={{
-                        ...smallBadgeStyle,
-                        ...(product.isApproved
-                          ? approvedBadgeStyle
-                          : pendingBadgeStyle),
-                      }}
-                    >
-                      {product.marketplaceRejectedAt ? "Reddedildi" : product.isApproved
-                        ? `✓ ${t("sellerProductsPage.approved")}`
-                        : `⏳ ${t("sellerProductsPage.pendingApproval")}`}
-                    </span>
-
-                    <span
-                      style={{
-                        ...smallBadgeStyle,
-                        background: product.isActive ? "#dcfce7" : "#f1f5f9",
-                        color: product.isActive ? "#166534" : "#475569",
-                      }}
-                    >
-                      {product.isActive
-                        ? `● ${t("sellerProductsPage.active")}`
-                        : `○ ${t("sellerProductsPage.inactive")}`}
-                    </span>
-                  </div>
-
-                  <div style={actionsStyle}>
-                    <div style={primaryActionsStyle}>
-                      <a
-                        href={`/seller/products/${product.id}/edit`}
-                        style={editButtonStyle}
-                        aria-label={`${product.title} ürününü düzenle`}
-                      >
-                        Düzenle
-                      </a>
-
-                      <a
-                        href={`/seller/products/${product.id}/view`}
-                        style={viewButtonStyle}
-                        aria-label={`${product.title} ürününü görüntüle`}
-                      >
-                        Görüntüle
-                      </a>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => void openRevisionHistory(product.id)}
-                      aria-expanded={openRevisionProductId === product.id}
-                      aria-controls={`revisions-${product.id}`}
-                      style={{
-                        padding: "11px 14px",
-                        borderRadius: 12,
-                        border: "1px solid #0f766e",
-                        background: "#f0fdfa",
-                        color: "#0f766e",
-                        fontWeight: 800,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {openRevisionProductId === product.id
-                        ? "Revizyon Geçmişini Kapat"
-                        : "Revizyon Geçmişi"}
-                    </button>
-
-                    {openRevisionProductId === product.id && (
-                      <section
+                {openRevisionProductId === product.id && (
+                  <div className="seller-product-extra">
+<section
                         id={`revisions-${product.id}`}
                         aria-label={`${product.title} revizyon geçmişi`}
                         style={{
@@ -1057,56 +1085,8 @@ export default function SellerProductsPage() {
                             </div>
                           ))}
                       </section>
-                    )}
-
-                    <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={() => archiveProduct(product)}
-                      disabled={archivingProductId !== null}
-                      aria-label={`${product.title} ürününü sil`}
-                      style={{
-                        padding: "10px 8px",
-                        border: "1px solid #fca5a5",
-                        borderRadius: 10,
-                        background: "#fee2e2",
-                        minWidth: 0,
-                        color: "#b91c1c",
-                        fontWeight: 600,
-                        cursor: archivingProductId !== null ? "wait" : "pointer",
-                        opacity: archivingProductId !== null ? 0.6 : 1,
-                      }}
-                    >
-                        {archivingProductId === product.id ? "Siliniyor..." : "Sil"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => toggleProductActive(product)}
-                      disabled={!product.isApproved && !product.isActive}
-                      aria-label={
-                        !product.isApproved && !product.isActive
-                          ? `${product.title} onay bekliyor`
-                          : product.isActive
-                            ? `${product.title} ürününü yayından kaldır`
-                            : `${product.title} ürününü yeniden yayınla`
-                      }
-                      style={
-                        !product.isApproved && !product.isActive
-                          ? pendingButtonStyle
-                          : product.isActive
-                            ? deactivateButtonStyle
-                            : activateButtonStyle
-                      }
-                    >
-                      {!product.isApproved && !product.isActive
-                        ? "Onay Bekleniyor"
-                        : product.isActive
-                          ? "Yayından Kaldır"
-                            : "Yeniden Yayınla"}
-                    </button>
-                    </div>
                   </div>
-                </div>
+                )}
               </article>
             ))}
           </div>
@@ -1117,14 +1097,6 @@ export default function SellerProductsPage() {
   );
 }
 
-function Info({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div style={infoItemStyle}>
-      <span style={infoLabelStyle}>{label}</span>
-      <strong style={infoValueStyle}>{value}</strong>
-    </div>
-  );
-}
 
 const pageStyle: CSSProperties = {
   padding: "10px 0 40px",
@@ -1185,25 +1157,8 @@ const addButtonStyle: CSSProperties = {
   boxShadow: "0 10px 25px rgba(37,99,235,0.25)",
 };
 
-const gridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
-  gap: 22,
-};
 
-const cardStyle: CSSProperties = {
-  background: "white",
-  borderRadius: 22,
-  overflow: "hidden",
-  border: "1px solid #e2e8f0",
-  boxShadow: "0 16px 35px rgba(15,23,42,0.08)",
-};
 
-const imageWrapStyle: CSSProperties = {
-  position: "relative",
-  height: 180,
-  background: "#e2e8f0",
-};
 
 const imageStyle: CSSProperties = {
   width: "100%",
@@ -1221,19 +1176,8 @@ const imagePlaceholderStyle: CSSProperties = {
   fontWeight: 800,
 };
 
-const approvedBadgeStyle: CSSProperties = {
-  background: "#dcfce7",
-  color: "#166534",
-};
 
-const pendingBadgeStyle: CSSProperties = {
-  background: "#fef3c7",
-  color: "#92400e",
-};
 
-const contentStyle: CSSProperties = {
-  padding: 22,
-};
 
 const categoryStyle: CSSProperties = {
   color: "#2563eb",
@@ -1256,62 +1200,14 @@ const descriptionStyle: CSSProperties = {
   lineHeight: 1.5,
 };
 
-const priceStyle: CSSProperties = {
-  fontSize: 26,
-  fontWeight: 900,
-  color: "#16a34a",
-  margin: "18px 0",
-};
 
-const detailsGridStyle: CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "1fr 1fr",
-  gap: 10,
-};
 
-const infoItemStyle: CSSProperties = {
-  background: "#f8fafc",
-  padding: 12,
-  borderRadius: 12,
-};
 
-const infoLabelStyle: CSSProperties = {
-  display: "block",
-  color: "#64748b",
-  fontSize: 12,
-  marginBottom: 4,
-};
 
-const infoValueStyle: CSSProperties = {
-  color: "#0f172a",
-  fontSize: 14,
-};
 
-const badgeRowStyle: CSSProperties = {
-  display: "flex",
-  gap: 8,
-  marginTop: 16,
-  flexWrap: "wrap",
-};
 
-const smallBadgeStyle: CSSProperties = {
-  padding: "7px 10px",
-  borderRadius: 999,
-  fontSize: 12,
-  fontWeight: 900,
-};
 
-const actionsStyle: CSSProperties = {
-  marginTop: 14,
-  display: "flex",
-  flexDirection: "column",
-  gap: 8,
-};
 
-const primaryActionsStyle: CSSProperties = {
-  display: "flex",
-  gap: 10,
-};
 
 const editButtonStyle: CSSProperties = {
   flex: 1,
