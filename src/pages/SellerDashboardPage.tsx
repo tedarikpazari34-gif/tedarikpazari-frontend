@@ -35,6 +35,7 @@ type SellerDashboard = {
     paidOrderCount: number;
     grossSales: string;
     buyerCount: number;
+    buyerCities?: Array<{ city: string; buyerCount: number }>;
     newBuyerCount: number;
     returningBuyerCount: number;
   };
@@ -239,6 +240,31 @@ export default function SellerDashboardPage() {
           {analytics.paidOrderCount === 0 && (
             <p style={mutedStyle}>
               {t("sellerDashboardPage.analyticsEmpty", "Bu dönemde ödenen sipariş bulunmuyor. İlk satışınızdan sonra bu özet güncellenir.")}
+            </p>
+          )}
+        </section>
+      )}
+
+      {!error && analytics?.buyerCities && (
+        <section style={sectionStyle} aria-labelledby="seller-buyer-profile">
+          <h2 id="seller-buyer-profile" style={sectionTitleStyle}>
+            {t("sellerDashboardPage.buyerProfileTitle", "Alıcı Profili")}
+          </h2>
+          <p style={mutedStyle}>
+            {t("sellerDashboardPage.buyerProfilePeriod", "Son 30 günde sipariş ödeyen firmaların kayıtlı illeri")}
+          </p>
+          {analytics.buyerCities.length > 0 ? (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
+              {analytics.buyerCities.map(({ city, buyerCount }) => (
+                <li key={city} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                  <span>{city}</span>
+                  <strong>{buyerCount.toLocaleString(locale)}</strong>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p style={mutedStyle}>
+              {t("sellerDashboardPage.buyerProfileEmpty", "Henüz gösterilecek şehir dağılımı yok. Bir ilde en az üç farklı alıcı firma olduğunda burada görünür.")}
             </p>
           )}
         </section>
