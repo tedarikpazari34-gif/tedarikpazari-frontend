@@ -22,6 +22,22 @@ type SellerDashboard = {
   walletLocked: number;
   pendingIyzicoPayout?: string;
   approvedIyzicoPayout?: string;
+  salesFunnel?: {
+    periodStart: string;
+    periodEnd: string;
+    viewed: number;
+    addedToCart: number;
+    ordered: number;
+  };
+  salesAnalytics?: {
+    periodStart: string;
+    periodEnd: string;
+    paidOrderCount: number;
+    grossSales: string;
+    buyerCount: number;
+    newBuyerCount: number;
+    returningBuyerCount: number;
+  };
   recentOrders: RecentOrder[];
 };
 
@@ -109,6 +125,19 @@ export default function SellerDashboardPage() {
     );
   }
 
+  const funnel = data.salesFunnel;
+  const funnelStages = funnel ? [
+    { label: t("sellerDashboardPage.funnelViewed", "Ürünü görüntüledi"), count: funnel.viewed },
+    { label: t("sellerDashboardPage.funnelAdded", "Sepete ekledi"), count: funnel.addedToCart },
+    { label: t("sellerDashboardPage.funnelOrdered", "Siparişi ödedi"), count: funnel.ordered },
+  ] : [];
+  const formatFunnelDate = (value: string) =>
+    new Date(value).toLocaleDateString(locale, { timeZone: "UTC" });
+
+  const analytics = data.salesAnalytics;
+  const formatDate = (value: string) =>
+    new Date(value).toLocaleDateString(locale, { timeZone: "Europe/Istanbul" });
+
   return (
     <main style={pageStyle}>
       <div style={headerStyle}>
@@ -184,6 +213,76 @@ export default function SellerDashboardPage() {
           </small>
         </Link>
       </div>
+
+      {!error && analytics && (
+        <section style={sectionStyle} aria-labelledby="seller-sales-summary">
+          <h2 id="seller-sales-summary" style={sectionTitleStyle}>
+            {t("sellerDashboardPage.salesAnalyticsTitle", "Son 30 Günün Satış Özeti")}
+          </h2>
+          <p style={mutedStyle}>
+            {formatDate(analytics.periodStart)} – {formatDate(analytics.periodEnd)}
+          </p>
+          <div style={financeGridStyle}>
+            {[
+              [t("sellerDashboardPage.analyticsPaidOrders", "Ödenen sipariş"), analytics.paidOrderCount.toLocaleString(locale)],
+              [t("sellerDashboardPage.analyticsGrossSales", "Brüt satış"), money(analytics.grossSales, locale)],
+              [t("sellerDashboardPage.analyticsBuyerCount", "Alıcı firma"), analytics.buyerCount.toLocaleString(locale)],
+              [t("sellerDashboardPage.analyticsNewBuyers", "İlk kez sipariş veren firma"), analytics.newBuyerCount.toLocaleString(locale)],
+              [t("sellerDashboardPage.analyticsReturningBuyers", "Tekrar sipariş veren firma"), analytics.returningBuyerCount.toLocaleString(locale)],
+            ].map(([label, value]) => (
+              <div key={label} style={financeCardStyle}>
+                <span style={mutedStyle}>{label}</span>
+                <strong style={financeValueStyle}>{value}</strong>
+              </div>
+            ))}
+          </div>
+          {analytics.paidOrderCount === 0 && (
+            <p style={mutedStyle}>
+              {t("sellerDashboardPage.analyticsEmpty", "Bu dönemde ödenen sipariş bulunmuyor. İlk satışınızdan sonra bu özet güncellenir.")}
+            </p>
+          )}
+        </section>
+      )}
+
+      {!error && funnel && (
+        <section style={sectionStyle} aria-labelledby="seller-sales-funnel">
+          <h2 id="seller-sales-funnel" style={sectionTitleStyle}>
+            {t("sellerDashboardPage.funnelTitle", "Satış Hunisi")}
+          </h2>
+          <p style={mutedStyle}>
+            {formatFunnelDate(funnel.periodStart)} – {formatFunnelDate(funnel.periodEnd)}
+          </p>
+          {funnel.viewed === 0 ? (
+            <p style={mutedStyle}>
+              {t("sellerDashboardPage.funnelEmpty", "Bu dönemde kayıtlı ürün görüntülemesi bulunmuyor. Alıcı hareketleri kaydedildikçe burada görünecek.")}
+            </p>
+          ) : (
+            <>
+              <ol style={{ listStyle: "none", padding: 0, display: "grid", gap: 14 }}>
+                {funnelStages.map(({ label, count }) => (
+                  <li key={label}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                      <span>{label}</span>
+                      <strong>{count.toLocaleString(locale)}</strong>
+                    </div>
+                    <div aria-hidden="true" style={{
+                      height: 7, marginTop: 5, background: "#e2e8f0", borderRadius: 4,
+                    }}>
+                      <div style={{
+                        width: `${Math.min(100, count / funnel.viewed * 100)}%`,
+                        height: "100%", background: "#15283f", borderRadius: 4,
+                      }} />
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p style={mutedStyle}>
+                {t("sellerDashboardPage.funnelExplanation", "Sayılar oturum açmış alıcılar içindir. Her alıcı firma ve ürün eşleşmesi, ilgili adımda bir kez sayılır.")}
+              </p>
+            </>
+          )}
+        </section>
+      )}
 
       <section style={sectionStyle}>
         <h2 style={sectionTitleStyle}>

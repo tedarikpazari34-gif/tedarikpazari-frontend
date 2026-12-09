@@ -1,3 +1,4 @@
+import { recordProductEngagement } from "../productEngagement";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Helmet } from "react-helmet-async";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -213,6 +214,13 @@ export default function ProductDetailPage() {
     loadProduct();
   }, [productId, i18n.language, isSellerPreview]);
 
+  const loadedProductId = product?.id;
+  useEffect(() => {
+    if (!isSellerPreview && loadedProductId && loadedProductId === productId) {
+      recordProductEngagement(API_URL, loadedProductId, "VIEW");
+    }
+  }, [isSellerPreview, loadedProductId, productId]);
+
   const galleryImages = useMemo(() => {
     if (!product) return [];
 
@@ -422,6 +430,9 @@ export default function ProductDetailPage() {
       }
 
       localStorage.setItem("tedarikCart", JSON.stringify(cart));
+      if (!isSellerPreview) {
+        recordProductEngagement(API_URL, product.id, "ADD_TO_CART");
+      }
       window.dispatchEvent(new Event("tedarik-cart-changed"));
       setAddedToCart(true);
       return true;

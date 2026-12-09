@@ -1,3 +1,4 @@
+import { recordProductEngagement } from "../productEngagement";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { unitLabel } from "../lib/unitLabel";
@@ -464,6 +465,7 @@ const res = await fetch(`${API}/products?${query.toString()}`);
       }
 
       localStorage.setItem("tedarikCart", JSON.stringify(cart));
+      recordProductEngagement(API, product.id, "ADD_TO_CART");
       window.dispatchEvent(new Event("tedarik-cart-changed"));
 
       setAddedCartIds((current) => {
